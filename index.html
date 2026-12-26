@@ -889,13 +889,14 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('jinro:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('jinro:' + k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem('jinro:' + k); } catch {} } };
 
 /* ---------- 通信 ---------- */
-// コードの先頭1文字がサーバーを表す
-const BROKERS = { A: 'wss://broker.emqx.io:8084/mqtt', B: 'wss://broker.hivemq.com:8884/mqtt' };
+// 3か所の中継サーバーへ同時につなぎ、どれか1つでも通じれば遊べる(同じ通知が重なっても問題ない作り)
+let BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
 const dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('port');
-if (dev) BROKERS.A = `ws://localhost:${Number(dev)}`;
+if (dev) BROKERS = dev.split(',').map(p => `ws://localhost:${Number(p)}`);
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const te = new TextEncoder(), td = new TextDecoder(), sub = crypto.subtle;
-const newCode = b => b + [...crypto.getRandomValues(new Uint8Array(5))].map(x => ABC[x % 32]).join('');
+const CODE = /^[A-Z2-9]{6}$/;
+const newCode = () => 'A' + [...crypto.getRandomValues(new Uint8Array(5))].map(x => ABC[x % 32]).join('');
 
 async function seal(key, o) {
   const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await sub.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(o))));
@@ -929,42 +930,53 @@ const pair = async (me, pub) => sub.deriveKey({ name: 'ECDH', public: await sub.
 let R = null; // 参加中のルーム
 let pub = null, priv = null, sel = [], flipped = false, seenRound = 0;
 
-function connect(url, T, id) {
-  return mqtt.connect(url, { protocolVersion: 5, clientId: 'jm' + Math.random().toString(36).slice(2, 12), clean: true, keepalive: 25, reconnectPeriod: 1500, connectTimeout: 7000, will: { topic: `${T}/w/${id}`, payload: '0', qos: 1, retain: true, properties: { messageExpiryInterval: 86400 } } });
+function makeBus(T, id, on) {
+  const subs = [], cs = BROKERS.map((url, b) => {
+    const c = mqtt.connect(url, { protocolVersion: 5, clientId: 'jm' + Math.random().toString(36).slice(2, 12), clean: true, resubscribe: false, queueQoSZero: false, keepalive: 20, reconnectPeriod: 2000, connectTimeout: 8000, will: { topic: `${T}/w/${id}`, payload: '0', qos: 1, retain: true, properties: { messageExpiryInterval: 86400 } } });
+    c.on('connect', () => { if (subs.length) c.subscribe([...subs], { qos: 1 }); on.up(); });
+    c.on('message', (t, m) => on.msg(t.slice(T.length + 1), m, b));
+    c.on('close', on.change); c.on('error', () => {});
+    return c;
+  });
+  return {
+    get connected() { return cs.some(c => c.connected); },
+    publish(t, d, retain) { for (const c of cs) if (c.connected) c.publish(`${T}/${t}`, d, { qos: 1, retain: !!retain, properties: { messageExpiryInterval: 86400 } }); },
+    subscribe(l) { l = l.map(t => `${T}/${t}`).filter(t => !subs.includes(t)); subs.push(...l); if (l.length) for (const c of cs) if (c.connected) c.subscribe(l, { qos: 1 }); },
+    // 画面を離れて戻ったとき、切れているのに気づかない接続を作り直す
+    refresh() { for (const c of cs) if (c.connected) c.stream?.destroy(); else c.reconnect(); },
+    end(f) { for (const c of cs) c.end(f); },
+  };
 }
-const firstUp = c => new Promise((res, rej) => { const t = setTimeout(() => { c.end(true); rej(new Error('net')); }, 8000); c.once('connect', () => { clearTimeout(t); res(); }); });
-const send = (topic, data, retain) => R.c.publish(`${R.T}/${topic}`, data, { qos: 1, retain: !!retain, properties: { messageExpiryInterval: 86400 } });
+const send = (topic, data, retain) => R.c.publish(topic, data, retain);
 
 async function enterRoom(code, name, create) {
-  let isHost = create, own = true, c, me, k;
-  const tries = create ? Object.keys(BROKERS) : [code[0]];
-  for (const b of tries) {
-    if (!BROKERS[b]) throw new Error('code');
-    if (create) code = newCode(b);
-    if (held !== code) unclaim(); own = await claim(code) || (await new Promise(r => setTimeout(r, 300)), await claim(code)); isHost = create || (own && !!store.get('host:' + code));
-    [k, me] = await Promise.all([roomKeys(code), identity(code, own)]);
-    c = connect(BROKERS[b], k.topic, me.id);
-    try { await firstUp(c); break; } catch (e) { c = null; if (b === tries.at(-1)) throw e; }
-  }
-  R = { code, name, c, me, own, key: k.key, T: k.topic, host: isHost, out: [], joined: false, hostOnline: true };
-  const rx = { s: Promise.resolve() };
-  c.on('message', (t, m, pkt) => { rx.s = rx.s.then(() => onMsg(t.slice(k.topic.length + 1), m, pkt)).catch(() => {}); });
-  const hello = () => { send('w/' + me.id, '1', true); if (R?.host) flush(true); else R?.out.forEach(push); net(); };
-  c.on('connect', hello); c.on('close', net); c.on('offline', net);
+  if (create) code = newCode();
+  if (held !== code) unclaim();
+  const own = await claim(code) || (await new Promise(r => setTimeout(r, 300)), await claim(code)), isHost = create || (own && !!store.get('host:' + code));
+  const [k, me] = await Promise.all([roomKeys(code), identity(code, own)]);
+  R = { code, name, me, own, key: k.key, T: k.topic, host: isHost, out: [], joined: false, on: {}, hon: {} };
+  const r = R; let rx = Promise.resolve();
+  const hello = () => { if (R !== r || !r.c) return; send('w/' + me.id, '1', true); if (r.host) r.G && flush(true); else { send('q', '1'); r.out.forEach(push); } net(); };
+  const up = new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('net')), 14000);
+    r.c = makeBus(k.topic, me.id, { up: () => { clearTimeout(t); res(); hello(); }, change: net, msg: (t, m, b) => { rx = rx.then(() => R === r && onMsg(t, m, b)).catch(e => console.warn(e)); } });
+  });
+  await up;
   if (isHost) {
     const saved = store.get('host:' + code);
     R.keys = {}; R.sent = {};
     R.G = saved?.G || newGame(code, me.id);
     { const base = newGame(code, me.id); R.G = { ...base, ...R.G, set: { ...base.set, ...R.G.set } }; } R.pubs = saved?.pubs || {}; R.acks = saved?.acks || {};
-    c.subscribe([`${R.T}/up`, `${R.T}/w/+`], { qos: 1 });
+    R.c.subscribe(['up', 'q', 'w/+']);
     act(R.G, me.id, { type: 'join', name }, Date.now());
     R.timer = setInterval(() => { tickHost(); }, 400);
     changed();
   } else {
-    c.subscribe([`${R.T}/s`, `${R.T}/p/${me.id}`], { qos: 1 });
-    R.timer = setInterval(() => R.out.forEach(push), 3000);
-    await new Promise((res, rej) => { R.found = res; setTimeout(() => rej(new Error('none')), 9000); });
-    c.subscribe(`${R.T}/w/${pub.hostId}`, { qos: 1 });
+    R.c.subscribe(['s', 'p/' + me.id]);
+    R.timer = setInterval(() => { if (!pub || !r.joined) send('q', '1'); r.out.forEach(push); }, 2500);
+    await new Promise((res, rej) => { r.found = res; setTimeout(() => rej(new Error('none')), 15000); if (pub) res(); });
+    R.c.subscribe(['w/' + pub.hostId]);
+    r.since = Date.now();
     action({ type: 'join', name });
   }
   hello();
@@ -974,9 +986,10 @@ async function enterRoom(code, name, create) {
   render(); wake();
 }
 
-async function onMsg(t, m) {
+async function onMsg(t, m, b) {
   if (!R || !m.length) return;
   if (R.host) {
+    if (t === 'q') { if (Date.now() - (R.qAt || 0) > 700) { R.qAt = Date.now(); flush(true); } return; }
     if (t === 'up') {
       const e = await open_(R.key, m), known = R.pubs[e.pid];
       if (e.pid === R.me.id || !/^p[0-9a-f]{16}$/.test(e.pid)) return;
@@ -985,9 +998,11 @@ async function onMsg(t, m) {
       R.pubs[e.pid] = pk;
       const ak = (R.acks[e.pid] ||= []);
       if (!ak.includes(id)) { ak.push(id); if (ak.length > 30) ak.shift(); if (!['set', 'kick', 'bot', 'start', 'add', 'force', 'again'].includes(a.type)) act(R.G, e.pid, a, Date.now()); }
+      (R.on[e.pid] ||= {})[b] = true; { const p = P(R.G, e.pid); if (p) p.online = true; }
       delete R.sent[e.pid]; changed();
     } else if (t.startsWith('w/')) {
-      const p = P(R.G, t.slice(2)), on = td.decode(m) === '1';
+      const id = t.slice(2), p = P(R.G, id), o = (R.on[id] ||= {});
+      o[b] = td.decode(m) === '1'; const on = Object.values(o).some(Boolean);
       if (p && p.id !== R.me.id && p.online !== on) { p.online = on; changed(); }
     }
     return;
@@ -1006,7 +1021,7 @@ async function onMsg(t, m) {
     priv = s; R.out = R.out.filter(o => !s.acks.includes(o.id));
     if (s.role !== undefined && !R.out.some(o => o.a.type === 'join')) R.joined = true;
     render();
-  } else if (t.startsWith('w/')) { R.hostOnline = td.decode(m) === '1'; net(); }
+  } else if (t.startsWith('w/')) { R.hon[b] = td.decode(m) === '1'; net(); }
 }
 async function push(o) {
   if (!R?.c.connected || !R.hostKey) return;
@@ -1050,16 +1065,27 @@ async function flush(all) {
 }
 function quit(msg) {
   const r = R; R = null; pub = priv = null; sel = [];
-  clearInterval(r?.timer); r?.c.end(false); unclaim();
+  clearInterval(r?.timer); if (r) { r.c.publish('w/' + r.me.id, '0', true); r.c.end(false); } unclaim();
   if (r?.own) store.del('last'); history.replaceState(null, '', location.pathname + location.search);
   $('home').hidden = false; $('room').hidden = true; $('net').hidden = true; delete document.body.dataset.ph; $('msg').textContent = msg || ''; home();
 }
+const hostUp = () => { const v = Object.values(R.hon); return !v.length || v.some(Boolean); };
 function net() {
-  const t = !R ? '' : !R.c.connected ? '再接続中' : !R.host && !R.hostOnline ? '部屋主を待っています' : '';
-  $('net').hidden = !t; $('net').textContent = t;
+  const why = () => !R || !pub ? '' : !R.c.connected ? '再接続中' : R.host ? '' : !R.joined && Date.now() - R.since > 5000 ? '部屋主に画面を開いてもらってください' : !hostUp() ? '部屋主を待っています' : '';
+  const t = why(); clearTimeout(net.t);
+  if (!t) { $('net').hidden = true; return; }
+  net.t = setTimeout(() => { const t = why(); $('net').hidden = !t; $('net').textContent = t; }, 1200); // 一瞬の途切れは出さない
 }
+setInterval(() => { if (R && pub && !R.joined && !R.host) net(); }, 2000);
 let lock; async function wake() { try { lock = await navigator.wakeLock?.request('screen'); } catch {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && R) { wake(); if (!R.c.connected) R.c.reconnect(); if (R.host) tickHost(); } });
+let away = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { away = Date.now(); return; }
+  if (!R?.c) return;
+  wake(); if (Date.now() - away > 3000 || !R.c.connected) R.c.refresh();
+  if (R.host && R.G) tickHost();
+});
+addEventListener('online', () => R?.c?.refresh());
 
 /* ---------- 画面 ---------- */
 const ROOF = ['#d5402b', '#3f7d8c', '#e0a13a', '#6b5b95', '#5a8f4e', '#d77a9b', '#2f5d8a', '#b5653a', '#7a9e9f', '#8c2f39'];
@@ -1189,7 +1215,7 @@ function settings(g, host) {
   return `<div class="box"><h2>役職</h2><div class="seg">${seg}</div>${teams}</div><div class="box"><h2>ルール</h2>${pickr('talk', '議論', sec([60, 120, 180, 300, 420, 600]))}${pickr('vote', '投票', sec([30, 60, 90, 120]))}${pickr('night', '夜', sec([30, 60, 90, 120]))}${pickr('tie', '同票', [['run', '決選投票'], ['random', 'ランダム'], ['none', '処刑なし']])}${pickr('first', '初日の占い', [['white', 'おまかせ1人'], ['none', 'なし']])}${sw('noFirst', '初日の処刑なし')}${sw('reguard', '騎士の連続護衛')}${sw('reveal', '死亡時に役職を公開')}${sw('grave', '墓場で全役職を公開')}${sw('cpuTalk', 'CPUの会話')}</div>`;
 }
 
-const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${location.search}#${R.code}`;
+const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${dev ? location.search : '?v=6'}#${R.code}`;
 function invite() {
   const el = $('qr'); if (!el || el.firstChild) return;
   try { const q = qrcode(0, 'M'); q.addData(roomUrl()); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); } catch {}
@@ -1243,7 +1269,7 @@ $('room').addEventListener('change', e => {
 $('say').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value.trim(); if (t) action({ type: 'chat', text: t }); $('text').value = ''; });
 
 function home() {
-  const h = location.hash.slice(1).toUpperCase(), inv = /^[AB][A-Z2-9]{5}$/.test(h);
+  const h = location.hash.slice(1).toUpperCase(), inv = CODE.test(h);
   $('code').value = inv ? h : ''; $('make').textContent = inv ? 'ルームに入る' : 'ルームを作る'; $('joinrow').hidden = inv;
   $('name').value ||= store.get('name') || '';
   return inv && h;
@@ -1251,12 +1277,12 @@ function home() {
 async function go(create, code) {
   const name = $('name').value.trim();
   if (!name) { $('name').focus(); return $('msg').textContent = '名前を入れてください'; }
-  if (!create && !/^[AB][A-Z2-9]{5}$/.test(code)) return $('msg').textContent = 'コードを確認してください';
+  if (!create && !CODE.test(code)) return $('msg').textContent = 'コードを確認してください';
   document.querySelectorAll('#enter button').forEach(b => b.disabled = true); $('msg').textContent = '接続中';
   try { await enterRoom(code, name, create); $('msg').textContent = ''; }
   catch (e) {
     unclaim();
-    if (R) { clearInterval(R.timer); R.c.end(true); R = null; pub = priv = null; }
+    if (R) { clearInterval(R.timer); R.c?.end(true); R = null; pub = priv = null; }
     $('msg').textContent = e.message === 'none' ? 'ルームが見つかりません' : e.message === 'net' ? '接続できませんでした' : 'エラーが起きました';
     if (e.message === 'none') { history.replaceState(null, '', location.pathname + location.search); $('joinrow').hidden = false; $('make').textContent = 'ルームを作る'; }
     if (!['none', 'net'].includes(e.message)) console.error(e);
