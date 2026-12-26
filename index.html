@@ -90,7 +90,7 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
 .st output{width:32px;text-align:center;font-weight:900;font-size:18px}
 .r select{width:auto;height:44px;background:var(--ground);font-weight:700}
 .seg{display:flex;background:var(--ground);border-radius:12px;padding:4px;gap:4px}
-.seg button{flex:1;background:none;min-height:42px;padding:4px}.seg [aria-pressed=true]{background:var(--ink);color:var(--ground)}
+.seg button{flex:1 1 auto;background:none;min-height:42px;padding:4px 2px;white-space:nowrap;font-size:15px}.tabs{margin:14px 0 6px}.seg [aria-pressed=true]{background:var(--ink);color:var(--ground)}
 .sw{width:56px;min-height:0;height:32px;padding:0;border-radius:16px;background:var(--ground);position:relative;box-shadow:inset 0 0 0 1.5px var(--line)}
 .sw::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:var(--sub);transition:.2s}
 .sw[aria-checked=true]{background:var(--red)}.sw[aria-checked=true]::after{left:28px;background:#fff}
@@ -171,20 +171,74 @@ const ROLES = {
   nekomata: { n: '猫又', t: 'v', d: '死ぬとき1人を道連れにする', max: 2 },
   mayor: { n: '村長', t: 'v', d: '投票が2票になる', max: 1 },
   baker: { n: 'パン屋', t: 'v', d: '生きている間、毎朝パンが届く', max: 1 },
+  sage: { n: '賢者', t: 'v', d: '夜、1人の役職名を見抜く', max: 1 },
+  apprentice: { n: '見習い占い師', t: 'v', d: '占い師が死ぬと後を継ぐ', max: 1 },
+  detective: { n: '探偵', t: 'v', d: '夜、2人が同じ陣営か調べる', max: 1 },
+  wildchild: { n: '野生児', t: 'v', d: '夜、残りの人狼の数がわかる', max: 1 },
+  doctor: { n: '医者', t: 'v', d: '夜、自分か誰かを守る', max: 1 },
+  samurai: { n: '侍', t: 'v', d: '守った人が襲われたら人狼と相打ち', max: 1 },
+  assassin: { n: '暗殺者', t: 'v', d: '一度だけ、夜に1人を消せる', max: 1 },
+  elder: { n: '長老', t: 'v', d: '襲撃に一度だけ耐える', max: 1 },
+  tough: { n: 'タフガイ', t: 'v', d: '襲われても次の夜まで生きる', max: 1 },
+  prince: { n: 'プリンス', t: 'v', d: '処刑を一度だけ免れる', max: 1 },
+  sick: { n: '病人', t: 'v', d: '襲われると人狼が次の夜休む', max: 1 },
+  twin: { n: '双子', t: 'v', d: '互いがわかり、死ぬときも一緒', max: 2 },
+  saint: { n: '聖痕者', t: 'v', d: '本物の村人だと全員に見える', max: 1 },
+  lycan: { n: '狼憑き', t: 'v', d: '村人だが占われると人狼と出る', max: 1 },
+  cursed: { n: '呪われた者', t: 'v', d: '襲われると人狼になる', max: 1 },
   wolf: { n: '人狼', t: 'w', d: '夜、1人を襲う', max: 6 },
   bigwolf: { n: '大狼', t: 'w', d: '占われても人狼と出ない人狼', max: 2 },
+  cursedwolf: { n: '呪狼', t: 'w', d: '占ってきた相手を呪い殺す人狼', max: 1 },
+  wisewolf: { n: '智狼', t: 'w', d: '襲った人の役職がわかる人狼', max: 1 },
+  twohead: { n: '双頭の狼', t: 'w', d: '2人分に数えられる人狼', max: 1 },
   madman: { n: '狂人', t: 'w', d: '人狼が勝てば勝ち', max: 3 },
   fanatic: { n: '狂信者', t: 'w', d: '人狼を知っている狂人', max: 2 },
+  whisper: { n: '囁き狂人', t: 'w', d: '人狼と会話できる狂人', max: 1 },
+  blackcat: { n: '黒猫', t: 'w', d: '処刑されると人狼以外を道連れにする', max: 1 },
+  parasite: { n: '寄生者', t: 'w', d: '人狼の味方。襲われても死なない', max: 1 },
   fox: { n: '妖狐', t: 'f', d: '最後まで生き残れば勝ち。占われると死ぬ', max: 2 },
+  cursefox: { n: '呪狐', t: 'f', d: '占ってきた相手を呪い殺す妖狐', max: 1 },
+  kyubi: { n: '九尾', t: 'f', d: '占いに一度だけ耐える妖狐', max: 1 },
   immoral: { n: '背徳者', t: 'f', d: '妖狐を知っている。妖狐が勝てば勝ち', max: 2 },
   jester: { n: 'てるてる', t: 's', d: '処刑されたら勝ち', max: 1 },
   cupid: { n: 'キューピッド', t: 's', d: '恋人を2人選ぶ。恋人が生き残れば勝ち', max: 1 },
+  suitor: { n: '求愛者', t: 's', d: '1人を選んで恋人になる', max: 1 },
+  cult: { n: 'カルトリーダー', t: 's', d: '夜、1人を信者にする。生存者全員が信者なら勝ち', max: 1 },
+  stalker: { n: 'ストーカー', t: 's', d: '選んだ相手が勝てば勝ち', max: 1 },
+  duelist: { n: '決闘者', t: 's', d: '宿敵が死に、自分が生き残れば勝ち', max: 1 },
+  bat: { n: 'こうもり', t: 's', d: '最後に生きていれば勝ち', max: 1 },
+  tanner: { n: '皮なめし職人', t: 's', d: '最後に死んでいれば勝ち', max: 1 },
+  neet: { n: 'ニート', t: 's', d: 'どの陣営が勝っても勝ち', max: 1 },
 };
 const MAXP = 20, MINP = 4;
-const isWolf = r => r === 'wolf' || r === 'bigwolf';
+const WOLVES = ['wolf', 'bigwolf', 'cursedwolf', 'wisewolf', 'twohead'], FOXES = ['fox', 'cursefox', 'kyubi'];
+const isWolf = r => WOLVES.includes(r), isFox = r => FOXES.includes(r), pack = r => isWolf(r) || r === 'whisper';
+const weight = r => r === 'twohead' ? 2 : 1;
+const wolfN = n => n < 7 ? 1 : n < 12 ? 2 : n < 17 ? 3 : 4;
+// 毎回ちがう配役
+function chaos(n) {
+  const R = Object.keys(ROLES), any = f => shuffle(R.filter(f));
+  for (let i = 0; i < 80; i++) {
+    const c = {}, add = (r, k = 1) => { c[r] = (c[r] || 0) + k; left -= k; };
+    let left = n, w = wolfN(n);
+    for (const r of any(isWolf)) if (w >= weight(r) && r !== 'wolf' && Math.random() < .6) { add(r); w -= weight(r); }
+    if (w) add('wolf', w);
+    left -= Math.floor(n / 6);
+    add(pick(['seer', 'seer', 'sage', 'detective']));
+    const cap = { s: Math.ceil(n / 6), w: Math.ceil(n / 7), f: n >= 8 ? 1 : 0, v: 99 };
+    for (const r of any(r => ROLES[r].max && !isWolf(r) && !['immoral', 'mason'].includes(r))) {
+      const k = r === 'twin' ? 2 : 1, t = ROLES[r].t;
+      if (c[r] || left < k || !cap[t] || (r === 'apprentice' && !c.seer) || (r === 'suitor' && c.cupid) || (r === 'cupid' && c.suitor)) continue;
+      cap[t]--; add(r, k);
+    }
+    if (!setupError(n, c)) return c;
+  }
+  return preset('std', n);
+}
 
 function preset(kind, n) {
   const c = {};
+  if (kind === 'chaos') return chaos(n);
   const add = (r, k = 1) => { c[r] = (c[r] || 0) + k; };
   if (kind === 'party') {
     const w = n < 7 ? 1 : n < 12 ? 2 : n < 17 ? 3 : 4;
@@ -213,11 +267,14 @@ function preset(kind, n) {
 const roleSum = c => Object.values(c).reduce((a, b) => a + b, 0);
 function setupError(n, c) {
   if (n < MINP) return `あと${MINP - n}人`;
-  const s = roleSum(c), w = (c.wolf || 0) + (c.bigwolf || 0), f = c.fox || 0;
+  const s = roleSum(c), sum = (l, f = () => 1) => l.reduce((a, r) => a + (c[r] || 0) * f(r), 0), w = sum(WOLVES), f = sum(FOXES);
   if (s > n) return `役職が${s - n}人多い`;
   if (!w) return '人狼がいない';
-  if (w >= n - w - f) return '人狼が多すぎる';
+  if (sum(WOLVES, weight) >= n - w - f) return '人狼が多すぎる';
   if (c.mason === 1) return '共有者は2人から';
+  if (c.twin === 1) return '双子は2人';
+  if (c.apprentice && !c.seer) return '見習いには占い師が必要';
+  if (c.cupid && c.suitor) return 'キューピッドと求愛者は片方だけ';
   if (c.immoral && !f) return '背徳者には妖狐が必要';
   return '';
 }
@@ -229,6 +286,7 @@ function newGame(code, hostId) {
     acts: {}, ready: {}, votes: {}, notes: {}, log: [], chat: { day: [], wolf: [], mason: [], dead: [] },
     lovers: [], hunterQ: [], guardLast: {}, seen: [], morning: null, tally: null, run: null, win: null, lastExec: null,
     divs: {}, meds: {}, fake: {}, tk: newTalk(),
+    used: {}, open: {}, tough: {}, cult: {}, bond: {}, sickDay: 0, pardon: null,
   };
 }
 const P = (G, id) => G.players.find(p => p.id === id);
@@ -243,19 +301,28 @@ function shuffle(a) {
 const log = (G, t) => G.log.push({ d: G.day, t });
 const note = (G, id, t) => (G.notes[id] ||= []).push({ d: G.day, t });
 
-function refreshRoles(G) {
-  if (G.phase === 'lobby' && G.set.mode !== 'free') G.set.roles = preset(G.set.mode, Math.max(MINP, G.players.length));
+function refreshRoles(G, reroll) {
+  const n = Math.max(MINP, G.players.length);
+  if (G.phase !== 'lobby' || G.set.mode === 'free' || (G.set.mode === 'chaos' && !reroll && G.set.cn === n)) return;
+  G.set.cn = n; G.set.roles = preset(G.set.mode, n);
 }
 
+const FIRST = { cupid: 'cupid', suitor: 'suit', stalker: 'stalk', duelist: 'duel' };
+const NIGHT = { seer: 'seer', sage: 'seer', guard: 'guard', doctor: 'guard', samurai: 'guard', detective: 'pair', assassin: 'kill', cult: 'cult' };
+const cultLeft = (G, p) => alive(G).map(q => q.id).filter(i => i !== p.id && !G.cult[i]);
 // その人が今やること
 function need(G, p) {
   if (!p) return null;
   if (G.phase === 'hunter') return G.hunterQ[0] === p.id ? 'shoot' : null;
   if (!p.alive) return null;
-  if (G.phase === 'role') return p.role === 'cupid' ? 'cupid' : 'ready';
+  if (G.phase === 'role') return FIRST[p.role] || 'ready';
   if (G.phase === 'day' || G.phase === 'exec') return 'ready';
   if (G.phase === 'vote') return 'vote';
-  if (G.phase === 'night') return isWolf(p.role) ? 'attack' : p.role === 'seer' ? 'seer' : p.role === 'guard' ? 'guard' : 'ready';
+  if (G.phase === 'night') {
+    if (isWolf(p.role)) return G.sickDay === G.day ? 'ready' : 'attack';
+    if (p.role === 'assassin' && G.used[p.id] || p.role === 'cult' && !cultLeft(G, p).length) return 'ready';
+    return NIGHT[p.role] || 'ready';
+  }
   return null;
 }
 function targets(G, p) {
@@ -263,9 +330,10 @@ function targets(G, p) {
   switch (need(G, p)) {
     case 'cupid': return al;
     case 'vote': return (G.run || al).filter(i => i !== p.id);
-    case 'attack': return al.filter(i => !isWolf(P(G, i).role));
-    case 'guard': return others.filter(i => G.set.reguard || G.guardLast[p.id] !== i);
-    case 'seer': case 'shoot': return others;
+    case 'attack': return al.filter(i => !pack(P(G, i).role));
+    case 'cult': return cultLeft(G, p);
+    case 'guard': return (p.role === 'doctor' ? al : others).filter(i => G.set.reguard || G.guardLast[p.id] !== i);
+    case 'seer': case 'shoot': case 'pair': case 'kill': case 'suit': case 'stalk': case 'duel': return others;
   }
   return [];
 }
@@ -276,7 +344,7 @@ function done(G, p) {
   if (k === 'ready') return !!G.ready[p.id];
   return p.id in G.acts;
 }
-const seerSees = r => r === 'wolf';
+const seerSees = r => (isWolf(r) && r !== 'bigwolf') || r === 'lycan';
 
 function act(G, id, a, now) {
   const p = P(G, id), host = id === G.hostId;
@@ -310,8 +378,9 @@ function act(G, id, a, now) {
       return;
     case 'act': {
       const k = need(G, p);
-      if (a.phase !== G.phase + G.day || !['cupid', 'attack', 'seer', 'guard', 'shoot'].includes(k)) return;
+      if (a.phase !== G.phase + G.day || !k || k === 'ready' || k === 'vote') return;
       const ok = targets(G, p);
+      if (k === 'kill') { if (id in G.acts) return; if (tg === null || ok.includes(tg)) G.acts[id] = tg; return; }
       if (k === 'shoot') { if (tg === null || ok.includes(tg)) G.acts[id] = tg; return; }
       if (k === 'cupid') {
         if (id in G.acts || !Array.isArray(tg) || tg.length !== 2 || tg[0] === tg[1] || !tg.every(i => ok.includes(i))) return;
@@ -320,11 +389,25 @@ function act(G, id, a, now) {
         for (const [x, y] of [tg, [tg[1], tg[0]]]) note(G, x, `${P(G, y).name} と恋人になった`);
         return;
       }
+      if (k === 'pair') {
+        if (id in G.acts || !Array.isArray(tg) || tg.length !== 2 || tg[0] === tg[1] || !tg.every(i => ok.includes(i))) return;
+        const [x, y] = tg.map(i => P(G, i)), same = ROLES[x.role].t === ROLES[y.role].t && (ROLES[x.role].t !== 's' || x.role === y.role);
+        G.acts[id] = 1; note(G, id, `${x.name} と ${y.name} は ${same ? '同じ陣営' : '違う陣営'}`);
+        return;
+      }
       if (!ok.includes(tg)) return;
+      if (['suit', 'stalk', 'duel'].includes(k)) {
+        if (id in G.acts) return;
+        G.acts[id] = tg; const nx = P(G, tg).name;
+        if (k === 'suit') { G.lovers = [id, tg]; note(G, id, `${nx} と恋人になった`); note(G, tg, `${p.name} と恋人になった`); }
+        else { G.bond[id] = tg; note(G, id, k === 'duel' ? `宿敵は ${nx}` : `${nx} を追っている`); }
+        return;
+      }
       if (k === 'seer') {
         if (id in G.acts) return;
-        (G.divs[id] ||= []).push({ id: tg, wolf: seerSees(P(G, tg).role) });
-        note(G, id, `${P(G, tg).name} は ${seerSees(P(G, tg).role) ? '人狼' : '人狼ではない'}`);
+        const r = P(G, tg).role, sage = p.role === 'sage';
+        (G.divs[id] ||= []).push({ id: tg, wolf: sage ? isWolf(r) : seerSees(r) });
+        note(G, id, `${P(G, tg).name} は ${sage ? ROLES[r].n : seerSees(r) ? '人狼' : '人狼ではない'}`);
       }
       G.acts[id] = tg;
       return;
@@ -338,10 +421,10 @@ function act(G, id, a, now) {
       if (s.role) {
         const [r, k] = s.role; if (!ROLES[r]?.max) return;
         G.set.mode = 'free';
-        const v = Math.min(ROLES[r].max, Math.max(0, (G.set.roles[r] || 0) + k));
+        const v = Math.min(ROLES[r].max, Math.max(0, (G.set.roles[r] || 0) + k * (r === 'twin' ? 2 : 1)));
         if (v) G.set.roles[r] = v; else delete G.set.roles[r];
       } else Object.assign(G.set, s);
-      refreshRoles(G);
+      refreshRoles(G, !!s.mode);
       return;
     }
     case 'kick':
@@ -365,7 +448,7 @@ function chatChannel(G, p) {
   if (!p) return null;
   if (G.phase === 'lobby' || G.phase === 'over') return 'day';
   if (!p.alive) return 'dead';
-  if (G.phase === 'night') return isWolf(p.role) ? 'wolf' : p.role === 'mason' ? 'mason' : null;
+  if (G.phase === 'night') return pack(p.role) ? 'wolf' : p.role === 'mason' ? 'mason' : null;
   return 'day';
 }
 
@@ -382,10 +465,10 @@ function start(G, now) {
   const deck = Object.entries(G.set.roles).flatMap(([r, k]) => Array(k).fill(r));
   while (deck.length < G.players.length) deck.push('villager');
   const d = shuffle(deck);
-  G.players.forEach((p, i) => { p.role = d[i]; p.alive = true; });
+  G.players.forEach((p, i) => { p.role = d[i]; p.alive = true; if (p.role === 'saint') G.open[p.id] = 1; });
   G.round++; G.chat.day = []; G.log = []; G.notes = {}; G.divs = {}; G.meds = {}; G.fake = {}; G.tk = newTalk();
   if (G.set.first === 'white') for (const p of G.players.filter(p => p.role === 'seer')) {
-    const q = pick(G.players.filter(q => q !== p && !seerSees(q.role) && q.role !== 'fox'));
+    const q = pick(G.players.filter(q => q !== p && !seerSees(q.role) && !isFox(q.role)));
     if (q) { note(G, p.id, `${q.name} は 人狼ではない`); (G.divs[p.id] ||= []).push({ id: q.id, wolf: false }); }
   }
   enter(G, 'role', now);
@@ -406,13 +489,16 @@ function kill(G, id, how, list) {
     if (how === 'exec') { const q = pick(alive(G)); if (q) kill(G, q.id, 'curse', list); }
     if (how === 'attack') { const q = pick(alive(G).filter(q => isWolf(q.role))); if (q) kill(G, q.id, 'curse', list); }
   }
+  if (p.role === 'blackcat' && how === 'exec') { const q = pick(alive(G).filter(q => !isWolf(q.role))); if (q) kill(G, q.id, 'curse', list); }
+  if (p.role === 'twin') for (const q of alive(G).filter(q => q.role === 'twin')) kill(G, q.id, 'love', list);
   if (G.lovers.includes(id)) kill(G, G.lovers.find(i => i !== id), 'love', list);
-  if (p.role === 'fox' && !alive(G).some(q => q.role === 'fox'))
+  if (isFox(p.role) && !alive(G).some(q => isFox(q.role)))
     for (const q of alive(G).filter(q => q.role === 'immoral')) kill(G, q.id, 'follow', list);
 }
 function judge(G) {
-  const a = alive(G), w = a.filter(p => isWolf(p.role)).length, f = a.some(p => p.role === 'fox');
-  const h = a.filter(p => !isWolf(p.role) && p.role !== 'fox').length;
+  const a = alive(G), w = a.filter(p => isWolf(p.role)).reduce((s, p) => s + weight(p.role), 0), f = a.some(p => isFox(p.role));
+  const h = a.filter(p => !isWolf(p.role) && !isFox(p.role)).length;
+  if (a.some(p => p.role === 'cult' && a.length > 1 && !cultLeft(G, p).length)) return 'c';
   if (w && w < h) return null;
   if (G.lovers.length && G.lovers.every(i => P(G, i).alive)) return 'l';
   if (f) return 'f';
@@ -422,13 +508,17 @@ function finish(G, win, now) {
   G.win = win;
   const cond = p => win === 'j' ? p.role === 'jester' && G.lastExec?.id === p.id
     : win === 'l' ? G.lovers.includes(p.id) || p.role === 'cupid'
+    : win === 'c' ? p.role === 'cult'
     : 'vwf'.includes(win) && ROLES[p.role].t === win;
-  G.winners = actives(G).filter(cond).map(p => p.id);
+  const base = actives(G).filter(cond).map(p => p.id), dead = i => !P(G, i)?.alive;
+  const extra = p => p.role === 'neet' || (p.role === 'bat' && p.alive) || (p.role === 'tanner' && !p.alive) || (p.role === 'stalker' && base.includes(G.bond[p.id])) || (p.role === 'duelist' && p.alive && G.bond[p.id] && dead(G.bond[p.id]));
+  G.winners = actives(G).filter(p => base.includes(p.id) || extra(p)).map(p => p.id);
   enter(G, 'over', now);
 }
 // 死者が出たあとの流れ: ハンター → 勝敗 → 次へ
 function settle(G, next, now) {
   G.next = next;
+  if (G.players.some(p => p.role === 'seer' && !p.alive)) for (const p of alive(G).filter(p => p.role === 'apprentice')) { p.role = 'seer'; delete G.tk.plan[p.id]; note(G, p.id, '占い師を継いだ'); }
   if (G.hunterQ.length) return enter(G, 'hunter', now);
   if (G.lastExec && P(G, G.lastExec.id).role === 'jester' && next === 'night') return finish(G, 'j', now);
   const w = judge(G);
@@ -438,9 +528,14 @@ function settle(G, next, now) {
     enter(G, 'night', now);
     if (G.lastExec) {
       const e = P(G, G.lastExec.id);
-      for (const m of alive(G).filter(p => p.role === 'medium')) { (G.meds[m.id] ||= []).push({ id: e.id, wolf: isWolf(e.role) }); note(G, m.id, `${e.name} は ${isWolf(e.role) ? ROLES[e.role].n : '人狼ではなかった'}`); }
+      for (const m of alive(G).filter(p => p.role === 'medium')) { (G.meds[m.id] ||= []).push({ id: e.id, wolf: isWolf(e.role) }); note(G, m.id, `${e.name} は ${isWolf(e.role) ? (e.role === 'bigwolf' ? '大狼' : '人狼') : '人狼ではなかった'}`); }
     }
   } else enter(G, next, now);
+  if (next === 'night') {
+    const n = alive(G).filter(p => isWolf(p.role)).length;
+    for (const p of alive(G).filter(p => p.role === 'wildchild')) note(G, p.id, `残りの人狼は ${n}人`);
+    if (G.sickDay === G.day) for (const p of alive(G).filter(p => isWolf(p.role))) note(G, p.id, '病気で襲えない');
+  }
 }
 const nm = (G, id) => P(G, id).name;
 
@@ -467,8 +562,13 @@ function advance(G, now) {
         if (G.set.tie === 'run' && !G.run) { G.run = best; log(G, `決選投票: ${best.map(i => nm(G, i)).join('・')}`); return enter(G, 'vote', now); }
         if (G.set.tie === 'random') x = pick(best);
       }
-      G.run = null;
+      G.run = null; G.pardon = null;
       const list = [];
+      if (x && P(G, x).role === 'prince' && !G.used[x]) {
+        G.used[x] = 1; G.open[x] = 1; G.pardon = x; G.lastExec = null;
+        log(G, `${nm(G, x)} はプリンスだった。処刑は取りやめ`);
+        return enter(G, 'exec', now);
+      }
       if (x) kill(G, x, 'exec', list);
       G.lastExec = x ? { id: x, extra: list.slice(1).map(d => d.id) } : null;
       log(G, x ? `${nm(G, x)} が処刑された` : '誰も処刑されなかった');
@@ -487,19 +587,41 @@ function advance(G, now) {
       return settle(G, G.next, now);
     }
     case 'night': {
-      const by = r => alive(G).filter(p => p.role === r && G.acts[p.id]);
-      const wolves = alive(G).filter(p => isWolf(p.role)), guarded = by('guard').map(p => G.acts[p.id]);
+      const by = (...r) => alive(G).filter(p => r.includes(p.role) && G.acts[p.id]);
+      const wolves = alive(G).filter(p => isWolf(p.role)), guards = by('guard', 'doctor', 'samurai'), guarded = guards.map(p => G.acts[p.id]);
       const c = {};
       for (const w of wolves) if (G.acts[w.id]) c[G.acts[w.id]] = (c[G.acts[w.id]] || 0) + 1;
       const top = Math.max(0, ...Object.values(c)), prey = top ? pick(Object.keys(c).filter(i => c[i] === top)) : null;
-      const cursed = by('seer').map(p => G.acts[p.id]).filter(i => P(G, i).role === 'fox');
-      G.guardLast = Object.fromEntries(by('guard').map(p => [p.id, G.acts[p.id]]));
+      const divined = by('seer', 'sage').map(p => [p.id, G.acts[p.id], P(G, G.acts[p.id]).role]), killers = by('assassin').map(p => [p.id, G.acts[p.id]]);
+      const late = Object.keys(G.tough); G.tough = {};
+      for (const p of by('cult')) { G.cult[G.acts[p.id]] = 1; note(G, G.acts[p.id], 'カルトの信者になった'); }
+      G.guardLast = Object.fromEntries(guards.map(p => [p.id, G.acts[p.id]]));
       const list = [];
-      if (prey && !guarded.includes(prey) && P(G, prey).role !== 'fox') kill(G, prey, 'attack', list);
-      for (const i of cursed) kill(G, i, 'divine', list);
+      for (const i of late) kill(G, i, 'late', list);
+      const t = prey && P(G, prey);
+      if (t?.alive) {
+        const sam = guards.find(p => p.role === 'samurai' && G.acts[p.id] === prey), r = t.role;
+        if (guarded.includes(prey)) {
+          if (sam) { const w = pick(wolves.filter(w => w.alive && G.acts[w.id] === prey)); if (w) kill(G, w.id, 'duel', list); kill(G, sam.id, 'duel', list); }
+        } else if (isFox(r) || r === 'parasite') { /* 効かない */ }
+        else if (r === 'elder' && !G.used[prey]) { G.used[prey] = 1; note(G, prey, '襲撃に耐えた'); }
+        else if (r === 'cursed') { t.role = 'wolf'; delete G.tk.plan[prey]; note(G, prey, '人狼になった'); for (const w of wolves) note(G, w.id, `${t.name} が人狼になった`); }
+        else if (r === 'tough') { G.tough[prey] = 1; note(G, prey, '深手を負った。次の夜に死ぬ'); }
+        else {
+          if (r === 'sick') G.sickDay = G.day + 1;
+          if (wolves.some(w => w.role === 'wisewolf')) for (const w of wolves) note(G, w.id, `${t.name} は ${ROLES[r].n} だった`);
+          kill(G, prey, 'attack', list);
+        }
+      }
+      for (const [s, i, r] of divined) {
+        if (r === 'fox' || (r === 'kyubi' && G.used[i])) kill(G, i, 'divine', list);
+        if (r === 'kyubi') G.used[i] = 1;
+        if (r === 'cursefox' || r === 'cursedwolf') kill(G, s, 'curse', list);
+      }
+      for (const [k, i] of killers) { G.used[k] = 1; kill(G, i, 'kill', list); }
       const dead = shuffle(list.map(d => d.id));
       const baker = G.players.find(p => p.role === 'baker');
-      G.morning = { dead, bread: !!baker?.alive }; G.lastExec = null; G.tally = null;
+      G.morning = { dead, bread: !!baker?.alive }; G.lastExec = null; G.tally = null; G.pardon = null;
       log(G, dead.length ? `${dead.map(i => nm(G, i)).join('・')} が死亡した` : '昨夜は誰も死ななかった');
       return settle(G, 'day', now);
     }
@@ -518,7 +640,8 @@ function bots(G, now) {
       if (wolvesH.length) continue; // 人間の人狼に任せる
       const mate = alive(G).find(q => isWolf(q.role) && G.acts[q.id]);
       act(G, p.id, { type: 'act', phase: key, target: mate ? G.acts[mate.id] : prey(G, p) }, now);
-    } else if (k === 'cupid') act(G, p.id, { type: 'act', phase: key, target: shuffle(t).slice(0, 2) }, now);
+    } else if (k === 'kill') act(G, p.id, { type: 'act', phase: key, target: Math.random() < .35 ? suspect(G, p, t) : null }, now);
+    else if (k === 'cupid' || k === 'pair') act(G, p.id, { type: 'act', phase: key, target: shuffle(t).slice(0, 2) }, now);
     else {
       const seen = (G.divs[p.id] || []).map(d => d.id), un = k === 'seer' ? t.filter(i => !seen.includes(i)) : t, co = k === 'guard' && Math.random() < .5 ? t.filter(i => seers(G).includes(i)) : [];
       const c = co.length ? co : un.length ? un : t;
@@ -530,7 +653,7 @@ function complete(G) {
   if (G.phase === 'hunter') return done(G, P(G, G.hunterQ[0]));
   const a = alive(G), hu = a.filter(p => !p.bot);
   if (G.phase === 'day') return hu.length > 0 && hu.filter(p => G.ready[p.id]).length > hu.length / 2;
-  if (G.phase === 'night') {
+  if (G.phase === 'night' && G.sickDay !== G.day) {
     const w = a.filter(p => isWolf(p.role)), wh = w.some(p => !p.bot) ? w.filter(p => !p.bot) : w;
     if (new Set(wh.map(p => G.acts[p.id])).size > 1 || !G.acts[wh[0].id]) return false;
     return a.filter(p => !isWolf(p.role)).every(p => done(G, p));
@@ -552,12 +675,12 @@ function pubView(G) {
   return {
     v: G.v, code: G.code, hostId: G.hostId, phase: G.phase, day: G.day, deadline: G.deadline, round: G.round, set: G.set, log: G.log.slice(-60),
     chat: G.chat.day, morning: G.morning, tally: G.phase === 'exec' || G.phase === 'over' || G.run ? G.tally : null, run: G.run,
-    exec: G.phase === 'exec' ? G.lastExec : null, hunter: G.phase === 'hunter' ? G.hunterQ[0] : null, vk: voteKey(G),
+    exec: G.phase === 'exec' ? G.lastExec : null, pardon: G.phase === 'exec' ? G.pardon : null, hunter: G.phase === 'hunter' ? G.hunterQ[0] : null, vk: voteKey(G),
     win: G.win, winners: over ? G.winners : null, lovers: over ? G.lovers : null,
     doneN: al.filter(p => done(G, p)).length, aliveN: al.length,
     players: G.players.map(p => ({
       id: p.id, name: p.name, color: p.color, bot: p.bot, online: p.online || p.bot, alive: p.alive, spec: p.spec,
-      ok: openReady && p.alive && done(G, p), role: p.role && (over || (G.set.reveal && !p.alive)) ? p.role : null,
+      ok: openReady && p.alive && done(G, p), role: p.role && (over || G.open[p.id] || (G.set.reveal && !p.alive)) ? p.role : null,
     })),
   };
 }
@@ -566,11 +689,13 @@ function privView(G, id) {
   const p = P(G, id);
   if (!p) return null;
   const mates = {}, see = f => G.players.filter(q => q !== p && q.role && f(q)).forEach(q => { mates[q.id] = q.role; });
-  if (isWolf(p.role) || p.role === 'fanatic') see(q => isWolf(q.role));
+  if (pack(p.role)) see(q => pack(q.role));
+  if (p.role === 'fanatic') see(q => isWolf(q.role));
+  if (p.role === 'twin') see(q => q.role === 'twin');
   if (p.role === 'mason') see(q => q.role === 'mason');
-  if (p.role === 'immoral') see(q => q.role === 'fox');
+  if (p.role === 'immoral') see(q => isFox(q.role));
   if (!p.alive && !p.spec && G.set.grave) see(() => true);
-  const wolf = isWolf(p.role), ch = chatChannel(G, p);
+  const wolf = pack(p.role), ch = chatChannel(G, p);
   return {
     role: p.role, mates, notes: G.notes[id] || [], need: need(G, p), targets: targets(G, p), done: done(G, p),
     act: G.acts[id] ?? null, vote: G.votes[id] ?? null, ready: !!G.ready[id],
@@ -637,9 +762,13 @@ function suspect(G, p, cands) {
     s += Math.max(-1.5, Math.min(1.8, (T.heat[t] || 0) * .6));
     if (S.includes(t)) s += S.length > 1 ? .8 : -1.5;
     if (!isWolf(p.role) && T.claims.some(c => c.by === t && c.id === p.id && c.wolf)) s += 5;
-    if (p.role === 'seer') { if (S.includes(t)) s += 4; for (const d of my) if (d.id === t) s += d.wolf ? 9 : -9; }
-    if ((isWolf(p.role) || p.role === 'fanatic') && isWolf(q.role)) s -= 9;
-    if ((p.role === 'mason' && q.role === 'mason') || (p.role === 'immoral' && q.role === 'fox')) s -= 9;
+    if (p.role === 'seer' || p.role === 'sage') { if (S.includes(t)) s += 4; for (const d of my) if (d.id === t) s += d.wolf ? 9 : -9; }
+    if ((pack(p.role) || p.role === 'fanatic') && isWolf(q.role) || pack(p.role) && pack(q.role)) s -= 9;
+    if (G.open[t]) s -= 6;
+    if (p.role === 'twin' && q.role === 'twin') s -= 9;
+    if (p.role === 'duelist' && G.bond[p.id] === t) s += 5;
+    if (p.role === 'stalker' && G.bond[p.id] === t) s -= 9;
+    if ((p.role === 'mason' && q.role === 'mason') || (p.role === 'immoral' && isFox(q.role))) s -= 9;
     if (G.lovers.includes(p.id) && G.lovers.includes(t)) s -= 9;
     return s;
   };
@@ -670,8 +799,8 @@ function hear(G, p, text, now) {
 }
 // 名乗り出るかどうかの予定
 function plan(G, p) {
-  const r = Math.random(), as = p.role === 'seer' ? 'seer' : p.role === 'medium' ? 'medium' : (p.role === 'madman' || p.role === 'fanatic') && r < .55 ? 'seer' : isWolf(p.role) && r < .15 ? 'seer' : null;
-  G.tk.plan[p.id] = as && { as, day: as === 'medium' ? 2 : Math.random() < .55 ? 1 : 2, fake: as !== p.role };
+  const r = Math.random(), real = p.role === 'seer' || p.role === 'sage', as = real ? 'seer' : p.role === 'medium' ? 'medium' : ['madman', 'fanatic', 'whisper', 'blackcat', 'parasite'].includes(p.role) && r < .55 ? 'seer' : isWolf(p.role) && r < .15 ? 'seer' : null;
+  G.tk.plan[p.id] = as && { as, day: as === 'medium' ? 2 : Math.random() < .55 ? 1 : 2, fake: !real && as !== p.role };
 }
 // 結果の発表。発言したら true
 function report(G, p) {
@@ -682,7 +811,7 @@ function report(G, p) {
     pl.last = G.day;
     if (G.day > 1 || G.set.first === 'white') {
       const past = (G.fake[p.id] ||= []), c = alive(G).filter(q => q !== p && !past.some(d => d.id === q.id));
-      const wolf = G.day > 1 && Math.random() < .4, t = pick(wolf && (isWolf(p.role) || p.role === 'fanatic') ? c.filter(q => !isWolf(q.role)) : c);
+      const wolf = G.day > 1 && Math.random() < .4, t = pick(wolf && (pack(p.role) || p.role === 'fanatic') ? c.filter(q => !isWolf(q.role)) : c);
       if (t) past.push({ id: t.id, wolf });
     }
   }
@@ -708,8 +837,8 @@ function chatter(G, now) {
     if (G.phase === 'over') shuffle(G.players.filter(p => p.bot)).slice(0, 3).forEach((p, i) => later(G, p, 'gg', {}, now + 1500 + i * 1600));
     if (G.phase === 'vote' && G.run) b.filter(p => G.run.includes(p.id)).slice(0, 2).forEach((p, i) => later(G, p, 'plead', {}, now + 800 + i * 1500));
     if (G.phase === 'night') {
-      const w = b.filter(p => isWolf(p.role))[0], hum = alive(G).some(p => isWolf(p.role) && !p.bot);
-      if (w && hum) later(G, w, 'hunt', { x: prey(G, w) }, now + 2000);
+      const w = b.filter(p => isWolf(p.role))[0], hum = alive(G).some(p => pack(p.role) && !p.bot);
+      if (w && G.sickDay !== G.day && hum) later(G, w, 'hunt', { x: prey(G, w) }, now + 2000);
     }
     if (['day', 'night', 'exec'].includes(G.phase)) for (const p of G.players.filter(p => p.bot && !p.alive && !T.told['d' + p.id])) { T.told['d' + p.id] = 1; if (Math.random() < .6) later(G, p, 'dead', {}, now + 2500 + Math.random() * 4000); }
   }
@@ -748,7 +877,7 @@ function chatter(G, now) {
 }
 // 人狼CPUの獲物。名乗り出た占い師を狙いやすい
 function prey(G, w) {
-  const c = alive(G).filter(q => !isWolf(q.role)), s = c.filter(q => seers(G).includes(q.id));
+  const c = alive(G).filter(q => !pack(q.role)), s = c.filter(q => seers(G).includes(q.id));
   const from = s.length && hash('a' + G.round + G.day) % 2 ? s : c;
   return from[hash('p' + G.round + G.day + G.code) % from.length].id;
 }
@@ -782,9 +911,9 @@ async function roomKeys(code) {
 }
 const EC = { name: 'ECDH', namedCurve: 'P-256' };
 // 同じブラウザで同じ部屋を2つ開いたら、2つ目は別の参加者として扱う
-let release = null;
-const claim = code => !navigator.locks ? true : new Promise(res => navigator.locks.request('jinro:' + code, { ifAvailable: true }, l => { res(!!l); if (l) return new Promise(r => { release = r; }); }).catch(() => res(true)));
-const unclaim = () => { release?.(); release = null; };
+let release = null, held = null;
+const claim = code => !navigator.locks || held === code ? true : new Promise(res => navigator.locks.request('jinro:' + code, { ifAvailable: true }, l => { res(!!l); if (l) return new Promise(r => { release = r; held = code; }); }).catch(() => res(true)));
+const unclaim = () => { release?.(); release = held = null; };
 async function identity(code, own) {
   let me = own && store.get('me:' + code);
   if (!me) {
@@ -812,12 +941,12 @@ async function enterRoom(code, name, create) {
   for (const b of tries) {
     if (!BROKERS[b]) throw new Error('code');
     if (create) code = newCode(b);
-    unclaim(); own = await claim(code) || (await new Promise(r => setTimeout(r, 300)), await claim(code)); isHost = create || (own && !!store.get('host:' + code));
+    if (held !== code) unclaim(); own = await claim(code) || (await new Promise(r => setTimeout(r, 300)), await claim(code)); isHost = create || (own && !!store.get('host:' + code));
     [k, me] = await Promise.all([roomKeys(code), identity(code, own)]);
     c = connect(BROKERS[b], k.topic, me.id);
     try { await firstUp(c); break; } catch (e) { c = null; if (b === tries.at(-1)) throw e; }
   }
-  R = { code, name, c, me, key: k.key, T: k.topic, host: isHost, out: [], joined: false, hostOnline: true };
+  R = { code, name, c, me, own, key: k.key, T: k.topic, host: isHost, out: [], joined: false, hostOnline: true };
   const rx = { s: Promise.resolve() };
   c.on('message', (t, m, pkt) => { rx.s = rx.s.then(() => onMsg(t.slice(k.topic.length + 1), m, pkt)).catch(() => {}); });
   const hello = () => { send('w/' + me.id, '1', true); if (R?.host) flush(true); else R?.out.forEach(push); net(); };
@@ -922,7 +1051,7 @@ async function flush(all) {
 function quit(msg) {
   const r = R; R = null; pub = priv = null; sel = [];
   clearInterval(r?.timer); r?.c.end(false); unclaim();
-  store.del('last'); history.replaceState(null, '', location.pathname + location.search);
+  if (r?.own) store.del('last'); history.replaceState(null, '', location.pathname + location.search);
   $('home').hidden = false; $('room').hidden = true; $('net').hidden = true; delete document.body.dataset.ph; $('msg').textContent = msg || ''; home();
 }
 function net() {
@@ -947,7 +1076,7 @@ const ICON = { v: '<path d="M24 6L44 24H4Z" fill="#3f7d8c"/><path d="M10 24h28v1
 const icon = t => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICON[t]}</svg>`;
 const nameOf = id => esc(pub.players.find(p => p.id === id)?.name ?? '');
 const mine = () => pub.players.find(p => p.id === R.me.id);
-const WIN = { v: '村人陣営の勝ち', w: '人狼陣営の勝ち', f: '妖狐陣営の勝ち', j: 'てるてるの勝ち', l: '恋人の勝ち', d: '引き分け' };
+const WIN = { v: '村人陣営の勝ち', w: '人狼陣営の勝ち', f: '妖狐陣営の勝ち', j: 'てるてるの勝ち', l: '恋人の勝ち', c: 'カルトの勝ち', d: '引き分け' };
 const TITLE = { lobby: '準備中', role: '役職確認', day: '昼', vote: '投票', exec: '処刑', hunter: '最期の一発', night: '夜', over: '決着' };
 
 function deckHtml() {
@@ -969,7 +1098,7 @@ function render() {
   clock();
 
   // 村
-  const picking = me && !q.done && ['cupid', 'vote', 'attack', 'seer', 'guard', 'shoot'].includes(q.need) || q.need === 'attack' || q.need === 'vote';
+  const picking = me && !q.done && q.need && q.need !== 'ready' || q.need === 'attack' || q.need === 'vote';
   const dark = ['night', 'lobby', 'over'].includes(g.phase);
   put('village', g.players.map(p => {
     const can = picking && q.targets.includes(p.id), peek = flipped || !me?.alive, role = p.role || (p.id === R.me.id || !peek ? null : q.mates?.[p.id]);
@@ -1019,7 +1148,7 @@ function panel(g, q, me, host) {
   if (g.phase === 'day' && g.morning) top = big(g.morning.dead.length ? `${g.morning.dead.map(nameOf).join('・')} が死亡` : g.day > 1 ? '誰も死ななかった' : '朝が来た') + (g.morning.bread ? '<div style="font-weight:700">パンが届いた</div>' : '');
   if (g.phase === 'exec') {
     const v = g.tally ? Object.entries(g.tally.votes) : [];
-    top = big(g.exec ? `${nameOf(g.exec.id)} を処刑` : '処刑なし') + (g.exec?.extra.length ? `<div style="font-weight:700">${g.exec.extra.map(nameOf).join('・')} も死亡</div>` : '') + `<div class="tags">${v.map(([a, b]) => `<span>${nameOf(a)} → ${nameOf(b)}</span>`).join('')}</div>`;
+    top = big(g.exec ? `${nameOf(g.exec.id)} を処刑` : g.pardon ? `${nameOf(g.pardon)} はプリンス` : '処刑なし') + (g.exec?.extra.length ? `<div style="font-weight:700">${g.exec.extra.map(nameOf).join('・')} も死亡</div>` : '') + `<div class="tags">${v.map(([a, b]) => `<span>${nameOf(a)} → ${nameOf(b)}</span>`).join('')}</div>`;
   }
   if (g.phase === 'hunter' && q.need !== 'shoot') return big(`${nameOf(g.hunter)} が狙っている`);
   if (!me.alive && q.need !== 'shoot') return top + (top ? '' : big(me.spec ? '観戦中' : '墓場')) + `<div style="font-weight:700">${me.spec ? '次のゲームから参加' : 'あなたは死亡しました'}</div>`;
@@ -1032,8 +1161,13 @@ function panel(g, q, me, host) {
       return big('村は眠っている') + go(q.ready ? '待っています' : '眠る', 'ready', q.ready) + wait;
     }
     case 'vote': return big(q.vote ? `${nameOf(q.vote)} に投票済み` : '誰を処刑する？') + go(s[0] ? `${s[0]} に投票` : '家を選ぶ', 'do', !s[0] || sel[0] === q.vote) + wait;
-    case 'cupid': return q.done ? big('恋人を結んだ') + wait : big('恋人を2人選ぶ') + go(s.length === 2 ? `${s.join(' と ')}` : `あと${2 - s.length}人`, 'do', s.length < 2 || !flipped) + wait;
+    case 'pair': case 'cupid': return q.done ? big(q.need === 'pair' ? esc(q.notes.at(-1)?.t || '') : '恋人を結んだ') + wait : big(q.need === 'pair' ? '調べる2人を選ぶ' : '恋人を2人選ぶ') + go(s.length === 2 ? `${s.join(' と ')}` : `あと${2 - s.length}人`, 'do', s.length < 2 || (q.need === 'cupid' && !flipped)) + wait;
     case 'attack': return big(q.act ? `${nameOf(q.act)} を狙う` : '誰を襲う？') + go(s[0] ? `${s[0]} を襲う` : '家を選ぶ', 'do', !s[0] || sel[0] === q.act) + wait;
+    case 'suit': case 'stalk': case 'duel': case 'cult': case 'kill': {
+      const [ask, verb] = { suit: ['誰に告白する？', 'に告白する'], stalk: ['誰を追う？', 'を追う'], duel: ['宿敵は誰？', 'を宿敵にする'], cult: ['誰を信者にする？', 'を信者にする'], kill: ['誰を消す？', 'を消す'] }[q.need];
+      if (q.done) return big(q.act ? `${nameOf(q.act)} ${{ suit: 'と恋人になった', stalk: 'を追っている', duel: 'が宿敵', cult: 'を誘った', kill: 'を消す' }[q.need]}` : '見送った') + wait;
+      return big(ask) + go(s[0] ? `${s[0]} ${verb}` : '家を選ぶ', 'do', !s[0] || (g.phase === 'role' && !flipped)) + (q.need === 'kill' ? '<button class="ghost" style="width:100%" data-a="skip">見送る</button>' : '') + wait;
+    }
     case 'seer': return q.done ? big(esc(q.notes.at(-1)?.t || '')) + wait : big('誰を占う？') + go(s[0] ? `${s[0]} を占う` : '家を選ぶ', 'do', !s[0]) + wait;
     case 'guard': return q.done ? big(`${nameOf(q.act)} を守っている`) + wait : big('誰を守る？') + go(s[0] ? `${s[0]} を守る` : '家を選ぶ', 'do', !s[0]) + wait;
     case 'shoot': return big('誰を撃つ？') + go(s[0] ? `${s[0]} を撃つ` : '家を選ぶ', 'do', !s[0]) + '<button class="ghost" style="width:100%" data-a="skip">撃たない</button>';
@@ -1043,10 +1177,12 @@ function panel(g, q, me, host) {
 
 function settings(g, host) {
   const s = g.set, dis = host ? '' : 'disabled';
-  const seg = [['std', '標準'], ['party', 'にぎやか'], ['free', '自由']].map(([k, n]) => `<button data-a="mode" data-v="${k}" aria-pressed="${s.mode === k}" ${dis}>${n}</button>`).join('');
+  const seg = [['std', '標準'], ['party', 'にぎやか'], ['chaos', 'カオス'], ['free', '自由']].map(([k, n]) => `<button data-a="mode" data-v="${k}" aria-pressed="${s.mode === k}" ${dis}>${n}</button>`).join('');
   const v = g.players.length - roleSum(s.roles);
   const row = r => `<div class="r"><div><b>${ROLES[r].n}</b><span class="sub">${ROLES[r].d}</span></div>${r === 'villager' ? `<div class="st"><output style="width:44px">${Math.max(0, v)}</output></div>` : `<div class="st">${host ? `<button data-a="role" data-v="${r},-1" aria-label="${ROLES[r].n}を減らす" ${s.roles[r] ? '' : 'disabled'}>−</button>` : ''}<output>${s.roles[r] || 0}</output>${host ? `<button data-a="role" data-v="${r},1" aria-label="${ROLES[r].n}を増やす" ${(s.roles[r] || 0) < ROLES[r].max ? '' : 'disabled'}>＋</button>` : ''}</div>`}</div>`;
-  const teams = Object.keys(TEAMS).map(t => { const rs = Object.keys(ROLES).filter(r => ROLES[r].t === t && (host || s.roles[r] || (r === 'villager' && v > 0))); return rs.length ? `<div class="team">${TEAMS[t]}</div>${rs.map(row).join('')}` : ''; }).join('');
+  const tab = R.tab || 'v', cnt = t => Object.keys(ROLES).filter(r => ROLES[r].t === t).reduce((a, r) => a + (r === 'villager' ? Math.max(0, v) : s.roles[r] || 0), 0);
+  const tabs = host ? `<div class="seg tabs">${Object.keys(TEAMS).map(t => `<button data-a="tab" data-v="${t}" aria-pressed="${tab === t}">${TEAMS[t].replace('陣営', '')} ${cnt(t)}</button>`).join('')}</div>` : '';
+  const teams = tabs + Object.keys(TEAMS).filter(t => !host || t === tab).map(t => { const rs = Object.keys(ROLES).filter(r => ROLES[r].t === t && (host || s.roles[r] || (r === 'villager' && v > 0))); return rs.length ? `${host ? '' : `<div class="team">${TEAMS[t]}</div>`}${rs.map(row).join('')}` : ''; }).join('');
   const pickr = (k, n, o) => `<div class="r"><div><b>${n}</b></div><select id="s-${k}" data-s="${k}" aria-label="${n}" ${dis}>${o.map(([x, l]) => `<option value="${x}" ${String(s[k]) === String(x) ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
   const sw = (k, n) => `<div class="r"><div><b>${n}</b></div><button class="sw" role="switch" aria-label="${n}" aria-checked="${!!s[k]}" data-a="sw" data-v="${k}" ${dis}></button></div>`;
   const sec = a => a.map(x => [x, x % 60 ? `${x}秒` : `${x / 60}分`]);
@@ -1071,14 +1207,15 @@ $('room').addEventListener('click', async e => {
   if (a !== 'abort') R.abort = false;
   switch (a) {
     case 'flip': flipped = !flipped; return render();
-    case 'sel': if (priv.need === 'cupid') sel = sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v].slice(-2); else sel = sel[0] === v ? [] : [v]; return render();
+    case 'sel': if (priv.need === 'cupid' || priv.need === 'pair') sel = sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v].slice(-2); else sel = sel[0] === v ? [] : [v]; return render();
     case 'do': {
-      const t = priv.need === 'cupid' ? sel : sel[0];
+      const t = priv.need === 'cupid' || priv.need === 'pair' ? sel : sel[0];
       action(priv.need === 'vote' ? { type: 'vote', phase: pub.vk, target: t } : { type: 'act', phase: pub.phase + pub.day, target: t }); sel = []; return render();
     }
     case 'skip': return action({ type: 'act', phase: pub.phase + pub.day, target: null });
     case 'ready': return action({ type: 'ready' });
     case 'unready': return action({ type: 'ready', on: false });
+    case 'tab': R.tab = v; return render();
     case 'mode': return action({ type: 'set', patch: { mode: v } });
     case 'role': { const [r, k] = v.split(','); return action({ type: 'set', patch: { role: [r, +k] } }); }
     case 'sw': return action({ type: 'set', patch: { [v]: !pub.set[v] } });
@@ -1130,7 +1267,7 @@ $('enter').addEventListener('submit', e => { e.preventDefault(); const h = home(
 $('join').addEventListener('click', () => go(false, $('code').value.trim().toUpperCase()));
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('join').click(); } });
 addEventListener('hashchange', () => { if (!R) home(); });
-{ const h = home(); if (h && store.get('last') === h && $('name').value) claim(h).then(ok => { if (ok) { unclaim(); go(false, h); } }); } // 再読み込みで復帰
+{ const h = home(); if (h && store.get('last') === h && $('name').value) (async () => { for (let i = 0; i < 8 && !R; i++) { if (await claim(h)) return go(false, h); await new Promise(r => setTimeout(r, 300)); } })(); } // 再読み込みで復帰
 }
 </script>
 </body>
