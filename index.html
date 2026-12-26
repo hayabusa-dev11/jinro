@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>人狼の村</title>
+<meta name="description" content="URLを開くだけで遊べるオンライン人狼">
+<meta property="og:title" content="人狼の村">
+<meta property="og:description" content="タップしてルームに入る">
+<meta name="theme-color" content="#12262b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312262b'/%3E%3Cpath d='M6 5l7 6h6l7-6v13l-10 10L6 18z' fill='%23f1e6cc'/%3E%3Cpath d='M10 15l4 2-4 1zM22 15l-4 2 4 1z' fill='%23d5402b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--sky:#12262b;--ground:#0b181b;--ink:#f1e6cc;--sub:#a9b5ab;--card:#1d363b;--line:#35525750;--moon:#f1e6cc;--hill:#1b363b;--hill2:#0b181b;--red:#d5402b;--on:#fff}
+[data-ph=day],[data-ph=role]{--sky:#f0a868;--ground:#fbe6c8;--ink:#331b16;--sub:#7a5140;--card:#fff5e2;--line:#331b1622;--moon:#fff1cf;--hill:#c96f42;--hill2:#fbe6c8}
+[data-ph=vote],[data-ph=exec],[data-ph=hunter]{--sky:#8f1f1a;--ground:#4a0f10;--ink:#ffeeda;--sub:#e0a898;--card:#661817;--line:#ffeeda26;--moon:#ff9468;--hill:#6d1615;--hill2:#4a0f10;--red:#ffeeda;--on:#6d1615}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;background:var(--ground);color:var(--ink);font:500 16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;transition:background .8s,color .5s;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{border:0;cursor:pointer;min-height:44px;border-radius:12px;padding:8px 16px;background:var(--card);font-weight:700;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+.go{background:var(--red);color:var(--on);font-weight:900;font-size:18px;min-height:54px;width:100%}
+.ghost{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input,select{height:50px;border:0;border-radius:12px;background:var(--card);padding:0 14px;width:100%}
+input::placeholder{color:var(--sub)}
+h1,h2,.big{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-weight:400;line-height:1.1;margin:0}
+h2{font-size:19px;margin-bottom:12px}
+.sub{color:var(--sub);font-size:14px}
+main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* 空 */
+#sky{position:relative;background:var(--sky);overflow:hidden;transition:background .8s}
+#sky svg.bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#sky .in{position:relative;max-width:1040px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 16px 58px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#sky h1{font-size:clamp(34px,9vw,52px)}
+#timer{font-size:clamp(34px,9vw,52px);font-variant-numeric:tabular-nums}
+#home #sky2{background:var(--sky)}
+/* ホーム */
+#home{min-height:100dvh;display:grid;grid-template-rows:1fr auto;background:var(--sky)}
+.poster{position:relative;min-height:46dvh;overflow:hidden}
+.poster svg{position:absolute;inset:0;width:100%;height:100%}
+.poster h1{position:absolute;left:max(20px,calc(50% - 220px));top:calc(26px + env(safe-area-inset-top));font-size:clamp(44px,13vw,64px);writing-mode:vertical-rl;letter-spacing:.04em}
+#home form{background:var(--ground);padding:8px 20px calc(28px + env(safe-area-inset-bottom));display:grid;gap:12px}
+#home form>*{width:100%;max-width:440px;margin-inline:auto}
+.row{display:flex;gap:10px;align-items:center}
+#code{text-transform:uppercase;letter-spacing:.2em;font-weight:900}
+#msg{min-height:1.5em;text-align:center;font-weight:700}
+/* 村 */
+#village{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:12px 6px;margin-top:-34px;position:relative}
+.h{background:none;padding:0;border-radius:14px;display:flex;flex-direction:column;justify-content:flex-start;text-align:center;font-size:14px;line-height:1.3;position:relative}
+.h:disabled{opacity:1}
+.h svg{width:100%;display:block;max-width:104px;margin:0 auto;flex:none}
+.h b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.h small{display:block;font-size:13px;color:var(--sub);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h.dead b{text-decoration:line-through;opacity:.65}
+.h.off svg{opacity:.45}
+.h.can svg{animation:bob 1.6s ease-in-out infinite}
+.h.sel{background:var(--ink);color:var(--ground)}.h.sel small{color:inherit}
+.h i{position:absolute;right:4px;top:18px;min-width:26px;height:26px;border-radius:13px;background:var(--ink);color:var(--ground);font:900 14px/26px "Zen Kaku Gothic New",sans-serif;padding:0 6px}
+.h u{position:absolute;left:2px;top:14px;width:34px;height:34px;text-decoration:none;font-size:20px;line-height:34px;color:var(--ink)}
+@keyframes bob{50%{transform:translateY(-3px)}}
+.box{background:var(--card);border-radius:18px;padding:16px;margin-top:16px;transition:background .8s}
+#panel .big{font-size:22px;margin-bottom:12px;overflow-wrap:anywhere}
+#panel>*+*{margin-top:10px}
+.bar{display:flex;gap:8px;flex-wrap:wrap}.bar button{flex:1;background:var(--ground)}
+.cols{display:grid;gap:0 16px}
+@media(min-width:820px){.cols{grid-template-columns:1.25fr 1fr;align-items:start}#village{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}}
+/* 役職カード */
+#card{width:100%;text-align:left;display:flex;gap:14px;align-items:center;min-height:76px}
+#card svg{width:48px;flex:none}
+#card .big{font-size:24px}
+#card span{display:block}
+.notes{margin:12px 0 0;padding:0;list-style:none;font-weight:700}
+.notes li{padding:6px 0;border-top:1.5px solid var(--line)}
+.notes em{font-style:normal;color:var(--sub);margin-right:8px;font-size:14px}
+/* 会話 */
+#msgs{min-height:52px;max-height:230px;overflow-y:auto;overscroll-behavior:contain;margin-bottom:10px;overflow-wrap:anywhere}
+#msgs p{margin:0 0 6px}#msgs b{margin-right:8px;font-weight:900}
+#say{display:flex;gap:8px}#say input{background:var(--ground)}#say button{background:var(--ink);color:var(--ground);flex:none}
+/* 設定 */
+.team{font-weight:900;margin:16px 0 4px;font-size:14px;color:var(--sub)}
+.r{display:flex;align-items:center;gap:10px;min-height:50px;border-top:1.5px solid var(--line)}
+.r>div:first-child{flex:1;line-height:1.3}
+.r .sub{display:block;font-size:13px}
+.st{display:flex;align-items:center;gap:2px}
+.st button{width:44px;padding:0;background:var(--ground);font-size:20px}
+.st output{width:32px;text-align:center;font-weight:900;font-size:18px}
+.r select{width:auto;height:44px;background:var(--ground);font-weight:700}
+.seg{display:flex;background:var(--ground);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;background:none;min-height:42px;padding:4px}.seg [aria-pressed=true]{background:var(--ink);color:var(--ground)}
+.sw{width:56px;min-height:0;height:32px;padding:0;border-radius:16px;background:var(--ground);position:relative;box-shadow:inset 0 0 0 1.5px var(--line)}
+.sw::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:var(--sub);transition:.2s}
+.sw[aria-checked=true]{background:var(--red)}.sw[aria-checked=true]::after{left:28px;background:#fff}
+.sw::before{content:"";position:absolute;inset:-7px}
+#invite{display:flex;gap:16px;align-items:center}
+#qr{width:104px;height:104px;border-radius:10px;background:#fff;padding:6px;flex:none}#qr svg{width:100%;height:100%;display:block}
+#invite .big{font-size:30px;letter-spacing:.08em}
+.tags{display:flex;flex-wrap:wrap;gap:4px 14px;font-weight:700}
+#hostbar{margin-top:16px}
+#net{position:fixed;left:50%;translate:-50% 0;bottom:calc(14px + env(safe-area-inset-bottom));background:var(--ink);color:var(--ground);padding:10px 18px;border-radius:24px;font-weight:900;z-index:9;white-space:nowrap}
+#log p{margin:0;padding:6px 0;border-top:1.5px solid var(--line)}#log p:first-child{border:0}
+</style>
+</head>
+<body>
+<section id="home">
+  <div class="poster">
+    <svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs><linearGradient id="ng" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1d22"/><stop offset="1" stop-color="#2c5a5c"/></linearGradient></defs>
+      <rect width="400" height="420" fill="url(#ng)"/>
+      <g fill="#f1e6cc"><circle cx="40" cy="60" r="1.5"/><circle cx="150" cy="38" r="1.2"/><circle cx="360" cy="40" r="1.6"/><circle cx="330" cy="100" r="1"/><circle cx="30" cy="180" r="1.3"/><circle cx="378" cy="190" r="1.2"/><circle cx="90" cy="110" r="1"/></g>
+      <circle cx="248" cy="178" r="104" fill="#f1e6cc"/><circle cx="214" cy="140" r="14" fill="#dfd0ae"/><circle cx="292" cy="196" r="20" fill="#dfd0ae"/><circle cx="276" cy="122" r="8" fill="#dfd0ae"/>
+      <path d="M0 330Q60 280 130 300T270 282T400 310V420H0Z" fill="#1c3d41"/>
+      <path d="M176 330C190 292 214 282 246 281C290 280 330 300 400 322V420H150Z" fill="#0f2327"/>
+      <!-- 遠吠えする狼 -->
+      <g fill="#0f2327"><path d="M206 292C201 262 208 236 228 216C233 209 236 201 237 193L230 181L243 185L268 146L273 152L271 160L276 163L266 176C264 187 263 195 266 206C271 222 270 238 268 252L271 290H259L256 262C250 262 246 266 245 272L247 290H232C222 292 214 293 206 292Z"/><path d="M212 288C192 290 178 282 170 266C182 274 198 274 212 268Z"/></g>
+      <path d="M249 176l7-4-3 6z" fill="#d5402b"/>
+      <g id="town"></g>
+      <path d="M0 392Q100 372 200 388T400 384V420H0Z" fill="#0b181b"/>
+    </svg>
+    <h1>人狼の村</h1>
+  </div>
+  <form id="enter" autocomplete="off">
+    <input id="name" maxlength="10" placeholder="名前" aria-label="名前" required>
+    <button class="go" id="make" type="submit">ルームを作る</button>
+    <div class="row" id="joinrow"><input id="code" maxlength="6" placeholder="コード" aria-label="ルームコード" autocapitalize="characters"><button type="button" id="join" class="ghost" style="flex:none;min-height:50px">入る</button></div>
+    <div id="msg" role="status"></div>
+  </form>
+</section>
+
+<div id="room" hidden>
+  <header id="sky">
+    <svg class="bg" viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <circle cx="228" cy="60" r="40" fill="var(--moon)" opacity=".9"/>
+      <path d="M0 110Q70 70 150 96T310 84T400 104V150H0Z" fill="var(--hill)"/><path d="M0 132Q110 112 210 128T400 122V150H0Z" fill="var(--hill2)"/>
+    </svg>
+    <div class="in"><div><h1 id="title"></h1><div id="subtitle" style="font-weight:700"></div></div><div id="timer" class="big" role="timer"></div></div>
+  </header>
+  <main>
+    <div id="village"></div>
+    <div class="cols">
+      <div>
+        <div id="panel" class="box" aria-live="polite"></div>
+        <button id="card" class="box" data-a="flip" hidden></button>
+        <div id="settings"></div>
+      </div>
+      <div>
+        <div class="box" id="chatbox"><h2 id="chname"></h2><div id="msgs"></div><form id="say"><input id="text" maxlength="120" aria-label="メッセージ" autocomplete="off"><button>送る</button></form></div>
+        <div class="box" id="logbox"><h2>できごと</h2><div id="log"></div></div>
+        <div class="box" id="deckbox"><h2>役職</h2><div id="deck" class="tags"></div></div>
+        <div id="hostbar"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="net" role="status" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" integrity="sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+<script>
+// 人狼の進行エンジン(部屋主の端末だけで動く)。通信や画面には触らない。
+const TEAMS = { v: '村人陣営', w: '人狼陣営', f: '妖狐陣営', s: '第三陣営' };
+const ROLES = {
+  villager: { n: '村人', t: 'v', d: '話し合いで人狼を探す' },
+  seer: { n: '占い師', t: 'v', d: '夜、1人が人狼か占う', max: 2 },
+  medium: { n: '霊媒師', t: 'v', d: '処刑された人の正体がわかる', max: 2 },
+  guard: { n: '騎士', t: 'v', d: '夜、1人を襲撃から守る', max: 2 },
+  mason: { n: '共有者', t: 'v', d: '仲間の共有者がわかる', max: 4 },
+  hunter: { n: 'ハンター', t: 'v', d: '死ぬとき1人を撃てる', max: 2 },
+  nekomata: { n: '猫又', t: 'v', d: '死ぬとき1人を道連れにする', max: 2 },
+  mayor: { n: '村長', t: 'v', d: '投票が2票になる', max: 1 },
+  baker: { n: 'パン屋', t: 'v', d: '生きている間、毎朝パンが届く', max: 1 },
+  wolf: { n: '人狼', t: 'w', d: '夜、1人を襲う', max: 6 },
+  bigwolf: { n: '大狼', t: 'w', d: '占われても人狼と出ない人狼', max: 2 },
+  madman: { n: '狂人', t: 'w', d: '人狼が勝てば勝ち', max: 3 },
+  fanatic: { n: '狂信者', t: 'w', d: '人狼を知っている狂人', max: 2 },
+  fox: { n: '妖狐', t: 'f', d: '最後まで生き残れば勝ち。占われると死ぬ', max: 2 },
+  immoral: { n: '背徳者', t: 'f', d: '妖狐を知っている。妖狐が勝てば勝ち', max: 2 },
+  jester: { n: 'てるてる', t: 's', d: '処刑されたら勝ち', max: 1 },
+  cupid: { n: 'キューピッド', t: 's', d: '恋人を2人選ぶ。恋人が生き残れば勝ち', max: 1 },
+};
+const MAXP = 20, MINP = 4;
+const isWolf = r => r === 'wolf' || r === 'bigwolf';
+
+function preset(kind, n) {
+  const c = {};
+  const add = (r, k = 1) => { c[r] = (c[r] || 0) + k; };
+  if (kind === 'party') {
+    const w = n < 7 ? 1 : n < 12 ? 2 : n < 17 ? 3 : 4;
+    add('wolf', w);
+    if (n >= 9) { c.wolf--; add('bigwolf'); }
+    let left = n - w - Math.max(1, Math.floor(n / 5));
+    for (const r of ['seer', 'guard', 'jester', 'fanatic', 'hunter', 'medium', 'nekomata', 'cupid', 'mayor', 'fox', 'baker', 'immoral', 'madman']) {
+      if (left <= 0) break;
+      add(r); left--;
+    }
+    return c;
+  }
+  add('wolf', n < 7 ? 1 : n < 12 ? 2 : n < 17 ? 3 : 4);
+  add('seer');
+  if (n >= 5) add('madman');
+  if (n >= 6) add('guard');
+  if (n >= 7) add('medium');
+  if (n === 7) delete c.madman;
+  if (n >= 10) add('fox');
+  if (n >= 12) add('mason', 2);
+  if (n >= 14) add('hunter');
+  if (n >= 16) add('nekomata');
+  if (n >= 18) add('immoral');
+  return c;
+}
+const roleSum = c => Object.values(c).reduce((a, b) => a + b, 0);
+function setupError(n, c) {
+  if (n < MINP) return `あと${MINP - n}人`;
+  const s = roleSum(c), w = (c.wolf || 0) + (c.bigwolf || 0), f = c.fox || 0;
+  if (s > n) return `役職が${s - n}人多い`;
+  if (!w) return '人狼がいない';
+  if (w >= n - w - f) return '人狼が多すぎる';
+  if (c.mason === 1) return '共有者は2人から';
+  if (c.immoral && !f) return '背徳者には妖狐が必要';
+  return '';
+}
+
+function newGame(code, hostId) {
+  return {
+    v: 0, code, hostId, phase: 'lobby', day: 0, deadline: 0, players: [], round: 0,
+    set: { mode: 'std', roles: {}, talk: 180, vote: 60, night: 60, first: 'white', tie: 'run', reguard: false, reveal: false, grave: true },
+    acts: {}, ready: {}, votes: {}, notes: {}, log: [], chat: { day: [], wolf: [], mason: [], dead: [] },
+    lovers: [], hunterQ: [], guardLast: {}, seen: [], morning: null, tally: null, run: null, win: null, lastExec: null,
+  };
+}
+const P = (G, id) => G.players.find(p => p.id === id);
+const alive = G => G.players.filter(p => p.alive);
+const actives = G => G.players.filter(p => !p.spec);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function shuffle(a) {
+  a = [...a];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const log = (G, t) => G.log.push({ d: G.day, t });
+const note = (G, id, t) => (G.notes[id] ||= []).push({ d: G.day, t });
+
+function refreshRoles(G) {
+  if (G.phase === 'lobby' && G.set.mode !== 'free') G.set.roles = preset(G.set.mode, Math.max(MINP, G.players.length));
+}
+
+// その人が今やること
+function need(G, p) {
+  if (!p) return null;
+  if (G.phase === 'hunter') return G.hunterQ[0] === p.id ? 'shoot' : null;
+  if (!p.alive) return null;
+  if (G.phase === 'role') return p.role === 'cupid' ? 'cupid' : 'ready';
+  if (G.phase === 'day' || G.phase === 'exec') return 'ready';
+  if (G.phase === 'vote') return 'vote';
+  if (G.phase === 'night') return isWolf(p.role) ? 'attack' : p.role === 'seer' ? 'seer' : p.role === 'guard' ? 'guard' : 'ready';
+  return null;
+}
+function targets(G, p) {
+  const al = alive(G).map(q => q.id), others = al.filter(i => i !== p.id);
+  switch (need(G, p)) {
+    case 'cupid': return al;
+    case 'vote': return (G.run || al).filter(i => i !== p.id);
+    case 'attack': return al.filter(i => !isWolf(P(G, i).role));
+    case 'guard': return others.filter(i => G.set.reguard || G.guardLast[p.id] !== i);
+    case 'seer': case 'shoot': return others;
+  }
+  return [];
+}
+function done(G, p) {
+  const k = need(G, p);
+  if (!k) return true;
+  if (k === 'vote') return p.id in G.votes;
+  if (k === 'ready') return !!G.ready[p.id];
+  return p.id in G.acts;
+}
+const seerSees = r => r === 'wolf';
+
+function act(G, id, a, now) {
+  const p = P(G, id), host = id === G.hostId;
+  if (a.type === 'join') {
+    const name = String(a.name || '').trim().slice(0, 10) || '名無し';
+    if (p) { p.name = name; p.online = true; return; }
+    if (G.players.length >= MAXP) return;
+    const spec = G.phase !== 'lobby';
+    const used = G.players.map(q => q.color);
+    let color = 0; while (used.includes(color)) color++;
+    G.players.push({ id, name, color, online: true, alive: !spec, spec, role: null, bot: !!a.bot });
+    refreshRoles(G);
+    return;
+  }
+  if (!p) return;
+  const tg = a.target;
+  switch (a.type) {
+    case 'leave':
+      if (G.phase === 'lobby' || p.spec) { G.players = G.players.filter(q => q !== p); refreshRoles(G); } else p.online = false;
+      return;
+    case 'chat': {
+      const ch = chatChannel(G, p), text = String(a.text || '').trim().slice(0, 120);
+      if (ch && text) { G.chat[ch].push({ n: p.name, c: p.color, t: text }); G.chat[ch] = G.chat[ch].slice(-60); }
+      return;
+    }
+    case 'ready':
+      if (need(G, p) === 'ready') { if (a.on === false) delete G.ready[id]; else G.ready[id] = 1; }
+      return;
+    case 'vote':
+      if (need(G, p) === 'vote' && a.phase === voteKey(G) && targets(G, p).includes(tg)) G.votes[id] = tg;
+      return;
+    case 'act': {
+      const k = need(G, p);
+      if (a.phase !== G.phase + G.day || !['cupid', 'attack', 'seer', 'guard', 'shoot'].includes(k)) return;
+      const ok = targets(G, p);
+      if (k === 'shoot') { if (tg === null || ok.includes(tg)) G.acts[id] = tg; return; }
+      if (k === 'cupid') {
+        if (id in G.acts || !Array.isArray(tg) || tg.length !== 2 || tg[0] === tg[1] || !tg.every(i => ok.includes(i))) return;
+        G.acts[id] = 1; G.lovers = tg;
+        note(G, id, `恋人: ${tg.map(i => P(G, i).name).join('・')}`);
+        for (const [x, y] of [tg, [tg[1], tg[0]]]) note(G, x, `${P(G, y).name} と恋人になった`);
+        return;
+      }
+      if (!ok.includes(tg)) return;
+      if (k === 'seer') {
+        if (id in G.acts) return;
+        note(G, id, `${P(G, tg).name} は ${seerSees(P(G, tg).role) ? '人狼' : '人狼ではない'}`);
+      }
+      G.acts[id] = tg;
+      return;
+    }
+  }
+  if (!host) return;
+  switch (a.type) {
+    case 'set': {
+      if (G.phase !== 'lobby') return;
+      const s = a.patch || {};
+      if (s.role) {
+        const [r, k] = s.role; if (!ROLES[r]?.max) return;
+        G.set.mode = 'free';
+        const v = Math.min(ROLES[r].max, Math.max(0, (G.set.roles[r] || 0) + k));
+        if (v) G.set.roles[r] = v; else delete G.set.roles[r];
+      } else Object.assign(G.set, s);
+      refreshRoles(G);
+      return;
+    }
+    case 'kick':
+      if (G.phase === 'lobby' && tg !== G.hostId) { G.players = G.players.filter(q => q.id !== tg); refreshRoles(G); }
+      return;
+    case 'bot': {
+      if (G.phase !== 'lobby') return;
+      const names = ['ハル', 'ナギ', 'ソラ', 'ユズ', 'レン', 'モカ', 'リク', 'アオ', 'スズ', 'カイ', 'ノア', 'メイ', 'トワ', 'ヒナ', 'ジン', 'ルカ', 'ミオ', 'サク', 'コト'];
+      const nm = names.find(x => !G.players.some(q => q.name === x));
+      return act(G, 'bot' + Math.random().toString(36).slice(2, 9), { type: 'join', name: nm, bot: true }, now);
+    }
+    case 'start': if (G.phase === 'lobby') start(G, now); return;
+    case 'add': if (G.deadline) G.deadline = Math.max(now, G.deadline) + 60000; return;
+    case 'force': if (!['lobby', 'over'].includes(G.phase)) advance(G, now); return;
+    case 'again': if (G.phase !== 'lobby') toLobby(G); return;
+  }
+}
+const voteKey = G => `v${G.day}${G.run ? 'r' : ''}`;
+
+function chatChannel(G, p) {
+  if (!p) return null;
+  if (G.phase === 'lobby' || G.phase === 'over') return 'day';
+  if (!p.alive) return 'dead';
+  if (G.phase === 'night') return isWolf(p.role) ? 'wolf' : p.role === 'mason' ? 'mason' : null;
+  return 'day';
+}
+
+function toLobby(G) {
+  const keep = newGame(G.code, G.hostId);
+  for (const k of Object.keys(keep)) if (!['v', 'set', 'players', 'round', 'chat'].includes(k)) G[k] = keep[k];
+  G.chat = { day: G.chat.day, wolf: [], mason: [], dead: [] };
+  G.players = G.players.filter(p => p.online || p.bot || p.id === G.hostId);
+  for (const p of G.players) { p.alive = true; p.spec = false; p.role = null; }
+  refreshRoles(G);
+}
+function start(G, now) {
+  if (setupError(G.players.length, G.set.roles)) return;
+  const deck = Object.entries(G.set.roles).flatMap(([r, k]) => Array(k).fill(r));
+  while (deck.length < G.players.length) deck.push('villager');
+  const d = shuffle(deck);
+  G.players.forEach((p, i) => { p.role = d[i]; p.alive = true; });
+  G.round++; G.chat.day = []; G.log = []; G.notes = {};
+  if (G.set.first === 'white') for (const p of G.players.filter(p => p.role === 'seer')) {
+    const q = pick(G.players.filter(q => q !== p && !seerSees(q.role) && q.role !== 'fox'));
+    if (q) note(G, p.id, `${q.name} は 人狼ではない`);
+  }
+  enter(G, 'role', now);
+}
+function enter(G, ph, now) {
+  G.phase = ph; G.acts = {}; G.ready = {}; G.botAt = now + 1500;
+  const s = G.set, sec = { day: s.talk, vote: G.run ? 30 : s.vote, night: s.night, exec: 15, hunter: 30 }[ph];
+  G.deadline = sec ? now + sec * 1000 : 0;
+  if (ph === 'vote') G.votes = {};
+}
+
+function kill(G, id, how, list) {
+  const p = P(G, id);
+  if (!p?.alive) return;
+  p.alive = false; list.push({ id, how });
+  if (p.role === 'hunter') G.hunterQ.push(id);
+  if (p.role === 'nekomata') {
+    if (how === 'exec') { const q = pick(alive(G)); if (q) kill(G, q.id, 'curse', list); }
+    if (how === 'attack') { const q = pick(alive(G).filter(q => isWolf(q.role))); if (q) kill(G, q.id, 'curse', list); }
+  }
+  if (G.lovers.includes(id)) kill(G, G.lovers.find(i => i !== id), 'love', list);
+  if (p.role === 'fox' && !alive(G).some(q => q.role === 'fox'))
+    for (const q of alive(G).filter(q => q.role === 'immoral')) kill(G, q.id, 'follow', list);
+}
+function judge(G) {
+  const a = alive(G), w = a.filter(p => isWolf(p.role)).length, f = a.some(p => p.role === 'fox');
+  const h = a.filter(p => !isWolf(p.role) && p.role !== 'fox').length;
+  if (w && w < h) return null;
+  if (G.lovers.length && G.lovers.every(i => P(G, i).alive)) return 'l';
+  if (f) return 'f';
+  return w ? 'w' : h ? 'v' : 'd';
+}
+function finish(G, win, now) {
+  G.win = win;
+  const cond = p => win === 'j' ? p.role === 'jester' && G.lastExec?.id === p.id
+    : win === 'l' ? G.lovers.includes(p.id) || p.role === 'cupid'
+    : 'vwf'.includes(win) && ROLES[p.role].t === win;
+  G.winners = actives(G).filter(cond).map(p => p.id);
+  enter(G, 'over', now);
+}
+// 死者が出たあとの流れ: ハンター → 勝敗 → 次へ
+function settle(G, next, now) {
+  G.next = next;
+  if (G.hunterQ.length) return enter(G, 'hunter', now);
+  if (G.lastExec && P(G, G.lastExec.id).role === 'jester' && next === 'night') return finish(G, 'j', now);
+  const w = judge(G);
+  if (w) return finish(G, w, now);
+  if (next === 'night') {
+    G.day++;
+    enter(G, 'night', now);
+    if (G.lastExec) {
+      const e = P(G, G.lastExec.id);
+      for (const m of alive(G).filter(p => p.role === 'medium')) note(G, m.id, `${e.name} は ${isWolf(e.role) ? ROLES[e.role].n : '人狼ではなかった'}`);
+    }
+  } else enter(G, next, now);
+}
+const nm = (G, id) => P(G, id).name;
+
+function advance(G, now) {
+  switch (G.phase) {
+    case 'role': {
+      G.day = 1;
+      const bk = alive(G).some(p => p.role === 'baker');
+      G.morning = { dead: [], bread: bk }; log(G, '村の朝が来た');
+      return enter(G, 'day', now);
+    }
+    case 'day': G.run = null; G.tally = null; G.morning = null; return enter(G, 'vote', now);
+    case 'vote': {
+      const c = {};
+      for (const [f, t] of Object.entries(G.votes)) if (P(G, f)?.alive) c[t] = (c[t] || 0) + (P(G, f).role === 'mayor' ? 2 : 1);
+      const top = Math.max(0, ...Object.values(c)), best = Object.keys(c).filter(i => c[i] === top);
+      G.tally = { count: c, votes: { ...G.votes } };
+      let x = null;
+      if (best.length === 1) x = best[0];
+      else if (best.length > 1) {
+        if (G.set.tie === 'run' && !G.run) { G.run = best; log(G, `決選投票: ${best.map(i => nm(G, i)).join('・')}`); return enter(G, 'vote', now); }
+        if (G.set.tie === 'random') x = pick(best);
+      }
+      G.run = null;
+      const list = [];
+      if (x) kill(G, x, 'exec', list);
+      G.lastExec = x ? { id: x, extra: list.slice(1).map(d => d.id) } : null;
+      log(G, x ? `${nm(G, x)} が処刑された` : '誰も処刑されなかった');
+      if (list.length > 1) log(G, `${list.slice(1).map(d => nm(G, d.id)).join('・')} も死亡した`);
+      return enter(G, 'exec', now);
+    }
+    case 'exec': return settle(G, 'night', now);
+    case 'hunter': {
+      const h = G.hunterQ.shift(), t = G.acts[h];
+      if (t && P(G, t).alive) {
+        const list = []; kill(G, t, 'shot', list);
+        log(G, `${nm(G, h)} が ${nm(G, t)} を撃った`);
+        if (list.length > 1) log(G, `${list.slice(1).map(d => nm(G, d.id)).join('・')} も死亡した`);
+        if (G.morning) G.morning.dead.push(...list.map(d => d.id));
+      }
+      return settle(G, G.next, now);
+    }
+    case 'night': {
+      const by = r => alive(G).filter(p => p.role === r && G.acts[p.id]);
+      const wolves = alive(G).filter(p => isWolf(p.role)), guarded = by('guard').map(p => G.acts[p.id]);
+      const c = {};
+      for (const w of wolves) if (G.acts[w.id]) c[G.acts[w.id]] = (c[G.acts[w.id]] || 0) + 1;
+      const top = Math.max(0, ...Object.values(c)), prey = top ? pick(Object.keys(c).filter(i => c[i] === top)) : null;
+      const cursed = by('seer').map(p => G.acts[p.id]).filter(i => P(G, i).role === 'fox');
+      G.guardLast = Object.fromEntries(by('guard').map(p => [p.id, G.acts[p.id]]));
+      const list = [];
+      if (prey && !guarded.includes(prey) && P(G, prey).role !== 'fox') kill(G, prey, 'attack', list);
+      for (const i of cursed) kill(G, i, 'divine', list);
+      const dead = shuffle(list.map(d => d.id));
+      const baker = G.players.find(p => p.role === 'baker');
+      G.morning = { dead, bread: !!baker?.alive }; G.lastExec = null; G.tally = null;
+      log(G, dead.length ? `${dead.map(i => nm(G, i)).join('・')} が死亡した` : '昨夜は誰も死ななかった');
+      return settle(G, 'day', now);
+    }
+  }
+}
+
+function bots(G, now) {
+  if (now < (G.botAt || 0)) return;
+  const wolvesH = alive(G).filter(p => isWolf(p.role) && !p.bot);
+  for (const p of G.players.filter(p => p.bot && !done(G, p))) {
+    const k = need(G, p), t = targets(G, p), key = G.phase + G.day;
+    if (k === 'ready') { if (G.phase !== 'day') G.ready[p.id] = 1; }
+    else if (k === 'vote') {
+      let c = t;
+      if (isWolf(p.role)) c = t.filter(i => !isWolf(P(G, i).role));
+      act(G, p.id, { type: 'vote', phase: voteKey(G), target: pick(c.length ? c : t) }, now);
+    } else if (k === 'attack') {
+      if (wolvesH.length) continue; // 人間の人狼に任せる
+      const mate = alive(G).find(q => isWolf(q.role) && G.acts[q.id]);
+      act(G, p.id, { type: 'act', phase: key, target: mate ? G.acts[mate.id] : pick(t) }, now);
+    } else if (k === 'cupid') act(G, p.id, { type: 'act', phase: key, target: shuffle(t).slice(0, 2) }, now);
+    else act(G, p.id, { type: 'act', phase: key, target: pick(t) }, now);
+  }
+}
+function complete(G) {
+  if (G.phase === 'hunter') return done(G, P(G, G.hunterQ[0]));
+  const a = alive(G), hu = a.filter(p => !p.bot);
+  if (G.phase === 'day') return hu.length > 0 && hu.filter(p => G.ready[p.id]).length > hu.length / 2;
+  if (G.phase === 'night') {
+    const w = a.filter(p => isWolf(p.role)), wh = w.some(p => !p.bot) ? w.filter(p => !p.bot) : w;
+    if (new Set(wh.map(p => G.acts[p.id])).size > 1 || !G.acts[wh[0].id]) return false;
+    return a.filter(p => !isWolf(p.role)).every(p => done(G, p));
+  }
+  return a.every(p => done(G, p));
+}
+function tick(G, now) {
+  if (['lobby', 'over'].includes(G.phase)) return;
+  bots(G, now);
+  // 生存者がCPUだけなら議論を短縮
+  if (G.phase === 'day' && !alive(G).some(p => !p.bot)) G.deadline = Math.min(G.deadline, now + 8000);
+  if ((G.deadline && now >= G.deadline) || complete(G)) advance(G, now);
+}
+
+// 全員に見せてよい情報
+function pubView(G) {
+  const over = G.phase === 'over', openReady = ['role', 'day', 'vote', 'exec'].includes(G.phase), al = alive(G);
+  return {
+    v: G.v, code: G.code, hostId: G.hostId, phase: G.phase, day: G.day, deadline: G.deadline, round: G.round, set: G.set, log: G.log.slice(-60),
+    chat: G.chat.day, morning: G.morning, tally: G.phase === 'exec' || G.phase === 'over' || G.run ? G.tally : null, run: G.run,
+    exec: G.phase === 'exec' ? G.lastExec : null, hunter: G.phase === 'hunter' ? G.hunterQ[0] : null, vk: voteKey(G),
+    win: G.win, winners: over ? G.winners : null, lovers: over ? G.lovers : null,
+    doneN: al.filter(p => done(G, p)).length, aliveN: al.length,
+    players: G.players.map(p => ({
+      id: p.id, name: p.name, color: p.color, bot: p.bot, online: p.online || p.bot, alive: p.alive, spec: p.spec,
+      ok: openReady && p.alive && done(G, p), role: p.role && (over || (G.set.reveal && !p.alive)) ? p.role : null,
+    })),
+  };
+}
+// 本人だけに見せる情報
+function privView(G, id) {
+  const p = P(G, id);
+  if (!p) return null;
+  const mates = {}, see = f => G.players.filter(q => q !== p && q.role && f(q)).forEach(q => { mates[q.id] = q.role; });
+  if (isWolf(p.role) || p.role === 'fanatic') see(q => isWolf(q.role));
+  if (p.role === 'mason') see(q => q.role === 'mason');
+  if (p.role === 'immoral') see(q => q.role === 'fox');
+  if (!p.alive && !p.spec && G.set.grave) see(() => true);
+  const wolf = isWolf(p.role), ch = chatChannel(G, p);
+  return {
+    role: p.role, mates, notes: G.notes[id] || [], need: need(G, p), targets: targets(G, p), done: done(G, p),
+    act: G.acts[id] ?? null, vote: G.votes[id] ?? null, ready: !!G.ready[id],
+    lover: G.lovers.includes(id) ? G.lovers.find(i => i !== id) : null,
+    picks: wolf && p.alive && G.phase === 'night' ? Object.fromEntries(alive(G).filter(q => isWolf(q.role) && G.acts[q.id]).map(q => [q.id, G.acts[q.id]])) : null,
+    ch, chat: ch && ch !== 'day' ? G.chat[ch] : [],
+  };
+}
+if (typeof module !== 'undefined') module.exports = { ROLES, TEAMS, preset, setupError, roleSum, newGame, act, tick, pubView, privView, need, targets, P, isWolf, judge, kill, advance, voteKey, MINP, MAXP };
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('jinro:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('jinro:' + k, JSON.stringify(v)); } catch {} }, del(k) { try { localStorage.removeItem('jinro:' + k); } catch {} } };
+
+/* ---------- 通信 ---------- */
+// コードの先頭1文字がサーバーを表す
+const BROKERS = { A: 'wss://broker.emqx.io:8084/mqtt', B: 'wss://broker.hivemq.com:8884/mqtt' };
+const dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('port');
+if (dev) BROKERS.A = `ws://localhost:${Number(dev)}`;
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const te = new TextEncoder(), td = new TextDecoder(), sub = crypto.subtle;
+const newCode = b => b + [...crypto.getRandomValues(new Uint8Array(5))].map(x => ABC[x % 32]).join('');
+
+async function seal(key, o) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await sub.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(o))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
+}
+async function open_(key, b) { b = new Uint8Array(b); return JSON.parse(td.decode(await sub.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12)))); }
+const b64 = u => btoa(String.fromCharCode(...u)), un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function roomKeys(code) {
+  const base = await sub.importKey('raw', te.encode('jinro' + code), 'PBKDF2', false, ['deriveBits', 'deriveKey']);
+  const salt = te.encode('jinro-mura-v1'), bits = new Uint8Array(await sub.deriveBits({ name: 'PBKDF2', salt: te.encode('topic-v1'), iterations: 100000, hash: 'SHA-256' }, base, 96));
+  const key = await sub.deriveKey({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return { key, topic: 'jinro-mura/' + [...bits].map(x => x.toString(16).padStart(2, '0')).join('') };
+}
+const EC = { name: 'ECDH', namedCurve: 'P-256' };
+async function identity(code) {
+  let me = store.get('me:' + code);
+  if (!me) {
+    const k = await sub.generateKey(EC, true, ['deriveKey']);
+    me = { id: 'p' + [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join(''), jwk: await sub.exportKey('jwk', k.privateKey), pub: b64(new Uint8Array(await sub.exportKey('raw', k.publicKey))) };
+    store.set('me:' + code, me);
+  }
+  me.key = await sub.importKey('jwk', me.jwk, EC, false, ['deriveKey']);
+  return me;
+}
+const pair = async (me, pub) => sub.deriveKey({ name: 'ECDH', public: await sub.importKey('raw', un64(pub), EC, false, []) }, me.key, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+
+let R = null; // 参加中のルーム
+let pub = null, priv = null, sel = [], flipped = false, seenRound = 0;
+
+function connect(url, T, id) {
+  return mqtt.connect(url, { protocolVersion: 5, clientId: 'jm' + Math.random().toString(36).slice(2, 12), clean: true, keepalive: 25, reconnectPeriod: 1500, connectTimeout: 7000, will: { topic: `${T}/w/${id}`, payload: '0', qos: 1, retain: true, properties: { messageExpiryInterval: 86400 } } });
+}
+const firstUp = c => new Promise((res, rej) => { const t = setTimeout(() => { c.end(true); rej(new Error('net')); }, 8000); c.once('connect', () => { clearTimeout(t); res(); }); });
+const send = (topic, data, retain) => R.c.publish(`${R.T}/${topic}`, data, { qos: 1, retain: !!retain, properties: { messageExpiryInterval: 86400 } });
+
+async function enterRoom(code, name, create) {
+  const isHost = create || !!store.get('host:' + code);
+  let c, me, k;
+  const tries = create ? Object.keys(BROKERS) : [code[0]];
+  for (const b of tries) {
+    if (!BROKERS[b]) throw new Error('code');
+    if (create) code = newCode(b);
+    [k, me] = await Promise.all([roomKeys(code), identity(code)]);
+    c = connect(BROKERS[b], k.topic, me.id);
+    try { await firstUp(c); break; } catch (e) { c = null; if (b === tries.at(-1)) throw e; }
+  }
+  R = { code, name, c, me, key: k.key, T: k.topic, host: isHost, out: [], joined: false, hostOnline: true };
+  const rx = { s: Promise.resolve() };
+  c.on('message', (t, m, pkt) => { rx.s = rx.s.then(() => onMsg(t.slice(k.topic.length + 1), m, pkt)).catch(() => {}); });
+  const hello = () => { send('w/' + me.id, '1', true); if (R?.host) flush(true); else R?.out.forEach(push); net(); };
+  c.on('connect', hello); c.on('close', net); c.on('offline', net);
+  if (isHost) {
+    const saved = store.get('host:' + code);
+    R.keys = {}; R.sent = {};
+    R.G = saved?.G || newGame(code, me.id); R.pubs = saved?.pubs || {}; R.acks = saved?.acks || {};
+    c.subscribe([`${R.T}/up`, `${R.T}/w/+`], { qos: 1 });
+    act(R.G, me.id, { type: 'join', name }, Date.now());
+    R.timer = setInterval(() => { tickHost(); }, 400);
+    changed();
+  } else {
+    c.subscribe([`${R.T}/s`, `${R.T}/p/${me.id}`], { qos: 1 });
+    R.timer = setInterval(() => R.out.forEach(push), 3000);
+    await new Promise((res, rej) => { R.found = res; setTimeout(() => rej(new Error('none')), 9000); });
+    c.subscribe(`${R.T}/w/${pub.hostId}`, { qos: 1 });
+    action({ type: 'join', name });
+  }
+  hello();
+  store.set('name', name); store.set('last', code);
+  history.replaceState(null, '', '#' + code);
+  $('home').hidden = true; $('room').hidden = false; scrollTo(0, 0);
+  render(); wake();
+}
+
+async function onMsg(t, m) {
+  if (!R || !m.length) return;
+  if (R.host) {
+    if (t === 'up') {
+      const e = await open_(R.key, m), known = R.pubs[e.pid];
+      if (e.pid === R.me.id || !/^p[0-9a-f]{16}$/.test(e.pid)) return;
+      const pk = known || e.pub, key = (R.keys[e.pid] ||= await pair(R.me, pk)), { id, a } = await open_(key, un64(e.box));
+      if (!known && a.type !== 'join') return;
+      R.pubs[e.pid] = pk;
+      const ak = (R.acks[e.pid] ||= []);
+      if (!ak.includes(id)) { ak.push(id); if (ak.length > 30) ak.shift(); if (!['set', 'kick', 'bot', 'start', 'add', 'force', 'again'].includes(a.type)) act(R.G, e.pid, a, Date.now()); }
+      delete R.sent[e.pid]; changed();
+    } else if (t.startsWith('w/')) {
+      const p = P(R.G, t.slice(2)), on = td.decode(m) === '1';
+      if (p && p.id !== R.me.id && p.online !== on) { p.online = on; changed(); }
+    }
+    return;
+  }
+  if (t === 's') {
+    const s = await open_(R.key, m);
+    if (pub && s.v < pub.v) return;
+    pub = s; R.hostKey ||= await pair(R.me, s.hostPub); R.found?.();
+    if (R.joined && !s.players.some(p => p.id === R.me.id)) return quit('退出しました');
+    render();
+  } else if (t.startsWith('p/')) {
+    R.hostKey ||= pub && await pair(R.me, pub.hostPub);
+    if (!R.hostKey) return;
+    const s = await open_(R.hostKey, m);
+    if (priv && s.v < priv.v) return;
+    priv = s; R.out = R.out.filter(o => !s.acks.includes(o.id));
+    if (s.role !== undefined && !R.out.some(o => o.a.type === 'join')) R.joined = true;
+    render();
+  } else if (t.startsWith('w/')) { R.hostOnline = td.decode(m) === '1'; net(); }
+}
+async function push(o) {
+  if (!R?.c.connected || !R.hostKey) return;
+  send('up', await seal(R.key, { pid: R.me.id, pub: R.me.pub, box: b64(await seal(R.hostKey, o)) }));
+}
+function action(a) {
+  if (R.host) { act(R.G, R.me.id, a, Date.now()); tick(R.G, Date.now()); return changed(); }
+  const o = { id: Math.random().toString(36).slice(2, 10), a }; R.out.push(o); push(o);
+}
+function tickHost() {
+  if (!R?.G) return;
+  const G = R.G, k = () => [G.phase, G.day, G.run, Object.keys(G.acts).length, Object.keys(G.votes).length, Object.keys(G.ready).length, G.hunterQ.length].join();
+  const b = k(); tick(G, Date.now()); if (k() !== b) changed();
+}
+// 部屋主: 変更をまとめて配信
+function changed() {
+  const G = R.G; G.v = Math.max(G.v + 1, Date.now());
+  pub = { ...pubView(G), hostPub: R.me.pub }; priv = { ...privView(G, R.me.id), acks: [], v: G.v };
+  render();
+  clearTimeout(R.ft); R.ft = setTimeout(flush, 60);
+}
+async function flush(all) {
+  if (!R?.host || !pub) return;
+  if (R.busy) { R.again = true; if (all === true) R.sent = {}; return; }
+  R.busy = true; const r = R, G = r.G;
+  try {
+    if (all === true) r.sent = {};
+    store.set('host:' + r.code, { G, pubs: r.pubs, acks: r.acks });
+    if (r.c.connected) {
+      const s = pub;
+      for (const p of G.players) {
+        if (p.bot || p.id === r.me.id || !r.pubs[p.id]) continue;
+        const v = { ...privView(G, p.id), acks: r.acks[p.id] || [] }, j = JSON.stringify(v);
+        if (r.sent[p.id] === j) continue;
+        r.keys[p.id] ||= await pair(r.me, r.pubs[p.id]);
+        send('p/' + p.id, await seal(r.keys[p.id], { ...v, v: s.v }), true); r.sent[p.id] = j;
+      }
+      if (r.sent.s !== s.v) { send('s', await seal(r.key, s), true); r.sent.s = s.v; }
+    }
+  } finally { r.busy = false; if (r.again) { r.again = false; flush(); } }
+}
+function quit(msg) {
+  const r = R; R = null; pub = priv = null; sel = [];
+  clearInterval(r?.timer); r?.c.end(false);
+  store.del('last'); history.replaceState(null, '', location.pathname + location.search);
+  $('home').hidden = false; $('room').hidden = true; $('net').hidden = true; delete document.body.dataset.ph; $('msg').textContent = msg || ''; home();
+}
+function net() {
+  const t = !R ? '' : !R.c.connected ? '再接続中' : !R.host && !R.hostOnline ? '部屋主を待っています' : '';
+  $('net').hidden = !t; $('net').textContent = t;
+}
+let lock; async function wake() { try { lock = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && R) { wake(); if (!R.c.connected) R.c.reconnect(); if (R.host) tickHost(); } });
+
+/* ---------- 画面 ---------- */
+const ROOF = ['#d5402b', '#3f7d8c', '#e0a13a', '#6b5b95', '#5a8f4e', '#d77a9b', '#2f5d8a', '#b5653a', '#7a9e9f', '#8c2f39'];
+const last = {};
+const put = (id, h) => { if (last[id] !== h) { $(id).innerHTML = h; last[id] = h; } };
+function house(c, on, night, me) {
+  const wall = on ? '#f4e4c4' : '#8b8478', roof = on ? ROOF[c % 10] : '#5c5751', win = !on ? '#3a3632' : night ? '#ffcf5a' : '#6b4a35';
+  const flip = c % 20 >= 10 ? ' transform="matrix(-1 0 0 1 100 0)"' : '';
+  return `<svg viewBox="0 0 100 86" aria-hidden="true"><g${flip}><ellipse cx="50" cy="80" rx="44" ry="5" fill="#0003"/><path d="M68 14h11v24H68z" fill="${on ? '#8a5a44' : '#4b4742'}"/><path d="M18 40h64v40H18z" fill="${wall}"/><path d="M62 40h20v40H62z" fill="#0002"/><path d="M50 8L92 44H8Z" fill="${roof}"/><path d="M50 8L92 44H66Z" fill="#0002"/><path d="M28 50h18v16H28z" fill="${win}"/><path d="M37 50v16M28 58h18" stroke="${wall}" stroke-width="2.5"/><path d="M56 80V60q0-7 7-7t7 7v20z" fill="${on ? '#5d3a2a' : '#45413c'}"/>${on ? '' : '<path d="M24 48l26 20M50 48L24 68" stroke="#b9b0a2" stroke-width="4"/>'}</g>${me ? '<path d="M50 9V-1" stroke="#fff" stroke-width="2.5"/><path d="M50 0l16 5-16 5z" fill="#fff" stroke="#0004"/>' : ''}</svg>`;
+}
+$('town').innerHTML = [[8, 0], [62, 3], [116, 2], [318, 4], [356, 7]].map(([x, c]) => `<svg x="${x}" y="${344 + (c % 3) * 5}" width="58" height="50">${house(c, true, true).replace('<svg ', '<svg width="58" height="50" ')}</svg>`).join('');
+
+const ICON = { v: '<path d="M24 6L44 24H4Z" fill="#3f7d8c"/><path d="M10 24h28v18H10z" fill="#f4e4c4"/><path d="M20 30h8v12h-8z" fill="#5d3a2a"/>', w: '<path d="M8 4l10 9h12L40 4v20L24 44 8 24z" fill="#6b7a80"/><path d="M24 44L14 26l10 5 10-5z" fill="#e8e2d4"/><path d="M14 20l7 3-7 2zM34 20l-7 3 7 2z" fill="#d5402b"/>', f: '<path d="M6 4l11 10h14L42 4v18L24 44 6 22z" fill="#e0a13a"/><path d="M24 44L10 26l14 4 14-4z" fill="#fff5e2"/><path d="M14 22l6 1-6 2zM34 22l-6 1 6 2z" fill="#331b16"/>', s: '<circle cx="24" cy="15" r="11" fill="#f4e4c4"/><path d="M24 24L42 44Q36 40 30 44Q24 40 18 44Q12 40 6 44Z" fill="#f4e4c4"/><path d="M15 25h18" stroke="#d5402b" stroke-width="4"/><circle cx="20" cy="15" r="1.8"/><circle cx="28" cy="15" r="1.8"/>', x: '<rect x="8" y="3" width="32" height="42" rx="5" fill="#d5402b"/><path d="M24 12l9 12-9 12-9-12z" fill="#f4e4c4"/>' };
+const icon = t => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICON[t]}</svg>`;
+const nameOf = id => esc(pub.players.find(p => p.id === id)?.name ?? '');
+const mine = () => pub.players.find(p => p.id === R.me.id);
+const WIN = { v: '村人陣営の勝ち', w: '人狼陣営の勝ち', f: '妖狐陣営の勝ち', j: 'てるてるの勝ち', l: '恋人の勝ち', d: '引き分け' };
+const TITLE = { lobby: '準備中', role: '役職確認', day: '昼', vote: '投票', exec: '処刑', hunter: '最期の一発', night: '夜', over: '決着' };
+
+function deckHtml() {
+  const c = { ...pub.set.roles }, v = pub.players.filter(p => !p.spec).length - roleSum(c);
+  if (v > 0) c.villager = v;
+  return Object.keys(ROLES).filter(r => c[r]).map(r => `<span>${ROLES[r].n} ${c[r]}</span>`).join('');
+}
+
+function render() {
+  if (!R || !pub) return;
+  const g = pub, me = mine(), q = priv || { targets: [], mates: {}, notes: [], chat: [] }, host = g.hostId === R.me.id, lobby = g.phase === 'lobby';
+  const stage = `${g.round}/${g.phase}/${g.day}/${g.run || ''}`;
+  if (R.stage !== stage) { sel = []; flipped = false; R.kick = null; R.stage = stage; }
+  if (g.round !== seenRound) { seenRound = g.round; flipped = false; }
+  sel = sel.filter(i => q.targets.includes(i));
+  document.body.dataset.ph = g.phase;
+  $('title').textContent = g.phase === 'vote' && g.run ? '決選投票' : TITLE[g.phase];
+  $('subtitle').textContent = lobby ? `${g.players.length}人` : g.day ? `${g.day}日目　生存 ${g.aliveN}人` : `${g.aliveN}人`;
+  clock();
+
+  // 村
+  const picking = me && !q.done && ['cupid', 'vote', 'attack', 'seer', 'guard', 'shoot'].includes(q.need) || q.need === 'attack' || q.need === 'vote';
+  const dark = ['night', 'lobby', 'over'].includes(g.phase);
+  put('village', g.players.map(p => {
+    const can = picking && q.targets.includes(p.id), peek = flipped || !me?.alive, role = p.role || (p.id === R.me.id || !peek ? null : q.mates?.[p.id]);
+    const n = g.tally?.count?.[p.id], pk = q.picks ? Object.values(q.picks).filter(x => x === p.id).length : 0;
+    const badge = ['exec'].includes(g.phase) && n ? `${n}票` : pk ? '狙' : p.ok && g.phase !== 'exec' ? '済' : '';
+    const small = R.kick === p.id ? '外す？' : role ? ROLES[role].n : peek && q.lover === p.id ? '恋人' : p.spec ? '観戦' : lobby && p.id === g.hostId ? '部屋主' : g.phase === 'over' && g.lovers?.includes(p.id) ? '恋人' : '';
+    const kick = lobby && host && p.id !== g.hostId;
+    return `<button class="h${p.alive ? '' : ' dead'}${p.online ? '' : ' off'}${can ? ' can' : ''}${sel.includes(p.id) ? ' sel' : ''}" data-a="${can ? 'sel' : kick ? 'kick' : ''}" data-v="${esc(p.id)}" ${can || kick ? '' : 'disabled'} ${can ? `aria-pressed="${sel.includes(p.id)}"` : ''}>${house(p.color, p.alive, dark, p.id === R.me.id)}<b>${esc(p.name)}</b>${small ? `<small>${small}</small>` : ''}${badge ? `<i>${badge}</i>` : ''}${kick ? '<u aria-label="外す">×</u>' : ''}</button>`;
+  }).join(''));
+
+  put('panel', panel(g, q, me, host));
+  // 役職カード
+  $('card').hidden = !q.role || lobby;
+  if (q.role) {
+    const r = ROLES[q.role], mates = Object.entries(q.mates).filter(() => me?.alive);
+    put('card', flipped ? `${icon(r.t)}<span style="flex:1"><span class="big">${r.n}</span><span>${r.d}</span>${mates.length ? `<span>${mates.map(([i, x]) => `${nameOf(i)}(${ROLES[x].n})`).join('、')}</span>` : ''}${q.notes.length ? `<ul class="notes">${q.notes.map(n => `<li><em>${n.d || 1}日目</em>${esc(n.t)}</li>`).join('')}</ul>` : ''}</span>` : `${icon('x')}<span class="big">役職を見る</span>`);
+  }
+  // 設定
+  if (!$('settings').contains(document.activeElement) || document.activeElement.tagName !== 'SELECT') put('settings', lobby ? settings(g, host) : '');
+  // 会話
+  const ch = q.ch, list = ch && ch !== 'day' ? q.chat : g.chat;
+  $('chatbox').hidden = !ch;
+  if (ch) {
+    $('chname').textContent = { day: '会話', wolf: '人狼の会話', mason: '共有者の会話', dead: '墓場' }[ch];
+    const h = list.map(m => `<p><b>${esc(m.n)}</b>${esc(m.t)}</p>`).join('');
+    if (last.msgs !== h) { put('msgs', h); $('msgs').scrollTop = 1e6; }
+  }
+  $('logbox').hidden = lobby || !g.log.length;
+  put('log', [...g.log].reverse().map(l => `<p>${l.d ? `<span class="sub">${l.d}日目</span> ` : ''}${esc(l.t)}</p>`).join(''));
+  $('deckbox').hidden = lobby; put('deck', deckHtml());
+  put('hostbar', lobby ? '' : host && g.phase !== 'over' ? `<div class="bar">${g.deadline ? '<button data-a="add">1分延ばす</button>' : ''}<button data-a="force">次へ進める</button><button data-a="abort">${R.abort ? '本当に終える' : 'ゲームを終える'}</button></div>` : '');
+  if (lobby) invite();
+  net();
+}
+
+function panel(g, q, me, host) {
+  const big = t => `<div class="big">${t}</div>`, go = (t, a, off) => `<button class="go" data-a="${a}" ${off ? 'disabled' : ''}>${t}</button>`;
+  const wait = `<div class="sub">${g.doneN} / ${g.aliveN}人</div>`;
+  if (g.phase === 'lobby') {
+    const err = setupError(g.players.length, g.set.roles);
+    return `<div id="invite"><div id="qr"></div><div style="flex:1"><div class="big" style="margin:0 0 8px">${g.code}</div><button class="ghost" data-a="share" style="width:100%">${R.copied ? 'コピーしました' : 'URLを送る'}</button></div></div>`
+      + (host ? go(err || 'はじめる', 'start', err) + `<div class="bar"><button data-a="bot" ${g.players.length >= MAXP ? 'disabled' : ''}>CPUを追加</button><button data-a="leave">部屋を閉じる</button></div>` : `<div class="big" style="margin:14px 0 0">${err || '開始を待っています'}</div><div class="bar"><button data-a="leave">退出</button></div>`);
+  }
+  if (g.phase === 'over') return big(WIN[g.win]) + (g.winners.length ? `<div class="tags">${g.winners.map(i => `<span>${nameOf(i)}</span>`).join('')}</div>` : '') + (host ? go('もう一度', 'again') : '');
+  if (!me) return big('観戦中');
+  let top = '';
+  if (g.phase === 'day' && g.morning) top = big(g.morning.dead.length ? `${g.morning.dead.map(nameOf).join('・')} が死亡` : g.day > 1 ? '誰も死ななかった' : '朝が来た') + (g.morning.bread ? '<div style="font-weight:700">パンが届いた</div>' : '');
+  if (g.phase === 'exec') {
+    const v = g.tally ? Object.entries(g.tally.votes) : [];
+    top = big(g.exec ? `${nameOf(g.exec.id)} を処刑` : '処刑なし') + (g.exec?.extra.length ? `<div style="font-weight:700">${g.exec.extra.map(nameOf).join('・')} も死亡</div>` : '') + `<div class="tags">${v.map(([a, b]) => `<span>${nameOf(a)} → ${nameOf(b)}</span>`).join('')}</div>`;
+  }
+  if (g.phase === 'hunter' && q.need !== 'shoot') return big(`${nameOf(g.hunter)} が狙っている`);
+  if (!me.alive && q.need !== 'shoot') return top + (top ? '' : big(me.spec ? '観戦中' : '墓場')) + `<div style="font-weight:700">${me.spec ? '次のゲームから参加' : 'あなたは死亡しました'}</div>`;
+  const s = sel.map(nameOf);
+  switch (q.need) {
+    case 'ready': {
+      if (g.phase === 'role') return big('役職を確認') + go(q.ready ? '待っています' : '確認した', 'ready', q.ready || !flipped) + wait;
+      if (g.phase === 'day') return top + `<button class="go" data-a="${q.ready ? 'unready' : 'ready'}">${q.ready ? 'まだ話す' : '投票に進む'}</button>` + wait;
+      if (g.phase === 'exec') return top + go(q.ready ? '待っています' : '夜へ', 'ready', q.ready);
+      return big('村は眠っている') + go(q.ready ? '待っています' : '眠る', 'ready', q.ready) + wait;
+    }
+    case 'vote': return big(q.vote ? `${nameOf(q.vote)} に投票済み` : '誰を処刑する？') + go(s[0] ? `${s[0]} に投票` : '家を選ぶ', 'do', !s[0] || sel[0] === q.vote) + wait;
+    case 'cupid': return q.done ? big('恋人を結んだ') + wait : big('恋人を2人選ぶ') + go(s.length === 2 ? `${s.join(' と ')}` : `あと${2 - s.length}人`, 'do', s.length < 2 || !flipped) + wait;
+    case 'attack': return big(q.act ? `${nameOf(q.act)} を狙う` : '誰を襲う？') + go(s[0] ? `${s[0]} を襲う` : '家を選ぶ', 'do', !s[0] || sel[0] === q.act) + wait;
+    case 'seer': return q.done ? big(esc(q.notes.at(-1)?.t || '')) + wait : big('誰を占う？') + go(s[0] ? `${s[0]} を占う` : '家を選ぶ', 'do', !s[0]) + wait;
+    case 'guard': return q.done ? big(`${nameOf(q.act)} を守っている`) + wait : big('誰を守る？') + go(s[0] ? `${s[0]} を守る` : '家を選ぶ', 'do', !s[0]) + wait;
+    case 'shoot': return big('誰を撃つ？') + go(s[0] ? `${s[0]} を撃つ` : '家を選ぶ', 'do', !s[0]) + '<button class="ghost" style="width:100%" data-a="skip">撃たない</button>';
+  }
+  return top;
+}
+
+function settings(g, host) {
+  const s = g.set, dis = host ? '' : 'disabled';
+  const seg = [['std', '標準'], ['party', 'にぎやか'], ['free', '自由']].map(([k, n]) => `<button data-a="mode" data-v="${k}" aria-pressed="${s.mode === k}" ${dis}>${n}</button>`).join('');
+  const v = g.players.length - roleSum(s.roles);
+  const row = r => `<div class="r"><div><b>${ROLES[r].n}</b><span class="sub">${ROLES[r].d}</span></div>${r === 'villager' ? `<div class="st"><output style="width:44px">${Math.max(0, v)}</output></div>` : `<div class="st">${host ? `<button data-a="role" data-v="${r},-1" aria-label="${ROLES[r].n}を減らす" ${s.roles[r] ? '' : 'disabled'}>−</button>` : ''}<output>${s.roles[r] || 0}</output>${host ? `<button data-a="role" data-v="${r},1" aria-label="${ROLES[r].n}を増やす" ${(s.roles[r] || 0) < ROLES[r].max ? '' : 'disabled'}>＋</button>` : ''}</div>`}</div>`;
+  const teams = Object.keys(TEAMS).map(t => { const rs = Object.keys(ROLES).filter(r => ROLES[r].t === t && (host || s.roles[r] || (r === 'villager' && v > 0))); return rs.length ? `<div class="team">${TEAMS[t]}</div>${rs.map(row).join('')}` : ''; }).join('');
+  const pickr = (k, n, o) => `<div class="r"><div><b>${n}</b></div><select id="s-${k}" data-s="${k}" aria-label="${n}" ${dis}>${o.map(([x, l]) => `<option value="${x}" ${String(s[k]) === String(x) ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
+  const sw = (k, n) => `<div class="r"><div><b>${n}</b></div><button class="sw" role="switch" aria-label="${n}" aria-checked="${!!s[k]}" data-a="sw" data-v="${k}" ${dis}></button></div>`;
+  const sec = a => a.map(x => [x, x % 60 ? `${x}秒` : `${x / 60}分`]);
+  return `<div class="box"><h2>役職</h2><div class="seg">${seg}</div>${teams}</div><div class="box"><h2>ルール</h2>${pickr('talk', '議論', sec([60, 120, 180, 300, 420, 600]))}${pickr('vote', '投票', sec([30, 60, 90, 120]))}${pickr('night', '夜', sec([30, 60, 90, 120]))}${pickr('tie', '同票', [['run', '決選投票'], ['random', 'ランダム'], ['none', '処刑なし']])}${pickr('first', '初日の占い', [['white', 'おまかせ1人'], ['none', 'なし']])}${sw('reguard', '騎士の連続護衛')}${sw('reveal', '死亡時に役職を公開')}${sw('grave', '墓場で全役職を公開')}</div>`;
+}
+
+const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${location.search}#${R.code}`;
+function invite() {
+  const el = $('qr'); if (!el || el.firstChild) return;
+  try { const q = qrcode(0, 'M'); q.addData(roomUrl()); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); } catch {}
+}
+function clock() {
+  const d = pub?.deadline, s = d ? Math.max(0, Math.ceil((d - Date.now()) / 1000)) : null;
+  $('timer').textContent = s === null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+setInterval(() => { if (R && pub) clock(); }, 250);
+
+/* ---------- 操作 ---------- */
+$('room').addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const a = b.dataset.a, v = b.dataset.v;
+  if (a !== 'abort') R.abort = false;
+  switch (a) {
+    case 'flip': flipped = !flipped; return render();
+    case 'sel': if (priv.need === 'cupid') sel = sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v].slice(-2); else sel = sel[0] === v ? [] : [v]; return render();
+    case 'do': {
+      const t = priv.need === 'cupid' ? sel : sel[0];
+      action(priv.need === 'vote' ? { type: 'vote', phase: pub.vk, target: t } : { type: 'act', phase: pub.phase + pub.day, target: t }); sel = []; return render();
+    }
+    case 'skip': return action({ type: 'act', phase: pub.phase + pub.day, target: null });
+    case 'ready': return action({ type: 'ready' });
+    case 'unready': return action({ type: 'ready', on: false });
+    case 'mode': return action({ type: 'set', patch: { mode: v } });
+    case 'role': { const [r, k] = v.split(','); return action({ type: 'set', patch: { role: [r, +k] } }); }
+    case 'sw': return action({ type: 'set', patch: { [v]: !pub.set[v] } });
+    case 'kick': if (R.kick !== v) { R.kick = v; return render(); } R.kick = null; return action({ type: 'kick', target: v });
+    case 'bot': case 'start': case 'add': case 'force': case 'again': return action({ type: a });
+    case 'abort': if (R.abort) { R.abort = false; return action({ type: 'again' }); } R.abort = true; return render();
+    case 'share': {
+      const url = roomUrl();
+      if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: '人狼の村', url }); } catch {} return; }
+      try { await navigator.clipboard.writeText(url); R.copied = true; render(); setTimeout(() => { if (R) { R.copied = false; render(); if (pub?.phase === 'lobby') invite(); } }, 1500); } catch {}
+      return;
+    }
+    case 'leave':
+      if (R.host) {
+        R.G.players = R.G.players.filter(p => p.id === R.me.id); act(R.G, R.me.id, { type: 'leave' }); clearInterval(R.timer); changed(); clearTimeout(R.ft); await flush(); store.del('host:' + R.code); return quit();
+      }
+      action({ type: 'leave' }); return setTimeout(() => quit(), 300);
+  }
+});
+$('room').addEventListener('change', e => {
+  const k = e.target.dataset.s; if (!k) return;
+  const v = e.target.value; e.target.blur();
+  action({ type: 'set', patch: { [k]: /^\d+$/.test(v) ? +v : v } });
+});
+$('say').addEventListener('submit', e => { e.preventDefault(); const t = $('text').value.trim(); if (t) action({ type: 'chat', text: t }); $('text').value = ''; });
+
+function home() {
+  const h = location.hash.slice(1).toUpperCase(), inv = /^[AB][A-Z2-9]{5}$/.test(h);
+  $('code').value = inv ? h : ''; $('make').textContent = inv ? 'ルームに入る' : 'ルームを作る'; $('joinrow').hidden = inv;
+  $('name').value ||= store.get('name') || '';
+  return inv && h;
+}
+async function go(create, code) {
+  const name = $('name').value.trim();
+  if (!name) { $('name').focus(); return $('msg').textContent = '名前を入れてください'; }
+  if (!create && !/^[AB][A-Z2-9]{5}$/.test(code)) return $('msg').textContent = 'コードを確認してください';
+  document.querySelectorAll('#enter button').forEach(b => b.disabled = true); $('msg').textContent = '接続中';
+  try { await enterRoom(code, name, create); $('msg').textContent = ''; }
+  catch (e) {
+    if (R) { clearInterval(R.timer); R.c.end(true); R = null; pub = priv = null; }
+    $('msg').textContent = e.message === 'none' ? 'ルームが見つかりません' : e.message === 'net' ? '接続できませんでした' : 'エラーが起きました';
+    if (e.message === 'none') { history.replaceState(null, '', location.pathname + location.search); $('joinrow').hidden = false; $('make').textContent = 'ルームを作る'; }
+    if (!['none', 'net'].includes(e.message)) console.error(e);
+  }
+  document.querySelectorAll('#enter button').forEach(b => b.disabled = false);
+}
+$('enter').addEventListener('submit', e => { e.preventDefault(); const h = home(); go(!h, h); });
+$('join').addEventListener('click', () => go(false, $('code').value.trim().toUpperCase()));
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('join').click(); } });
+addEventListener('hashchange', () => { if (!R) home(); });
+{ const h = home(); if (h && store.get('last') === h && $('name').value) go(false, h); } // 再読み込みで復帰
+}
+</script>
+</body>
+</html>
