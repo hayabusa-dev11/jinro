@@ -225,7 +225,7 @@ function setupError(n, c) {
 function newGame(code, hostId) {
   return {
     v: 0, code, hostId, phase: 'lobby', day: 0, deadline: 0, players: [], round: 0,
-    set: { mode: 'std', roles: {}, talk: 180, vote: 60, night: 60, first: 'white', tie: 'run', reguard: false, reveal: false, grave: true },
+    set: { mode: 'std', roles: {}, talk: 180, vote: 60, night: 60, first: 'white', tie: 'run', noFirst: false, reguard: false, reveal: false, grave: true },
     acts: {}, ready: {}, votes: {}, notes: {}, log: [], chat: { day: [], wolf: [], mason: [], dead: [] },
     lovers: [], hunterQ: [], guardLast: {}, seen: [], morning: null, tally: null, run: null, win: null, lastExec: null,
   };
@@ -450,7 +450,10 @@ function advance(G, now) {
       G.morning = { dead: [], bread: bk }; log(G, '村の朝が来た');
       return enter(G, 'day', now);
     }
-    case 'day': G.run = null; G.tally = null; G.morning = null; return enter(G, 'vote', now);
+    case 'day':
+      G.run = null; G.tally = null; G.morning = null;
+      if (G.set.noFirst && G.day === 1) { G.lastExec = null; return settle(G, 'night', now); }
+      return enter(G, 'vote', now);
     case 'vote': {
       const c = {};
       for (const [f, t] of Object.entries(G.votes)) if (P(G, f)?.alive) c[t] = (c[t] || 0) + (P(G, f).role === 'mayor' ? 2 : 1);
@@ -846,7 +849,7 @@ function panel(g, q, me, host) {
   switch (q.need) {
     case 'ready': {
       if (g.phase === 'role') return big('役職を確認') + go(q.ready ? '待っています' : '確認した', 'ready', q.ready || !flipped) + wait;
-      if (g.phase === 'day') return top + `<button class="go" data-a="${q.ready ? 'unready' : 'ready'}">${q.ready ? 'まだ話す' : '投票に進む'}</button>` + wait;
+      if (g.phase === 'day') return top + `<button class="go" data-a="${q.ready ? 'unready' : 'ready'}">${q.ready ? 'まだ話す' : g.set.noFirst && g.day === 1 ? '夜へ' : '投票に進む'}</button>` + wait;
       if (g.phase === 'exec') return top + go(q.ready ? '待っています' : '夜へ', 'ready', q.ready);
       return big('村は眠っている') + go(q.ready ? '待っています' : '眠る', 'ready', q.ready) + wait;
     }
@@ -869,7 +872,7 @@ function settings(g, host) {
   const pickr = (k, n, o) => `<div class="r"><div><b>${n}</b></div><select id="s-${k}" data-s="${k}" aria-label="${n}" ${dis}>${o.map(([x, l]) => `<option value="${x}" ${String(s[k]) === String(x) ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
   const sw = (k, n) => `<div class="r"><div><b>${n}</b></div><button class="sw" role="switch" aria-label="${n}" aria-checked="${!!s[k]}" data-a="sw" data-v="${k}" ${dis}></button></div>`;
   const sec = a => a.map(x => [x, x % 60 ? `${x}秒` : `${x / 60}分`]);
-  return `<div class="box"><h2>役職</h2><div class="seg">${seg}</div>${teams}</div><div class="box"><h2>ルール</h2>${pickr('talk', '議論', sec([60, 120, 180, 300, 420, 600]))}${pickr('vote', '投票', sec([30, 60, 90, 120]))}${pickr('night', '夜', sec([30, 60, 90, 120]))}${pickr('tie', '同票', [['run', '決選投票'], ['random', 'ランダム'], ['none', '処刑なし']])}${pickr('first', '初日の占い', [['white', 'おまかせ1人'], ['none', 'なし']])}${sw('reguard', '騎士の連続護衛')}${sw('reveal', '死亡時に役職を公開')}${sw('grave', '墓場で全役職を公開')}</div>`;
+  return `<div class="box"><h2>役職</h2><div class="seg">${seg}</div>${teams}</div><div class="box"><h2>ルール</h2>${pickr('talk', '議論', sec([60, 120, 180, 300, 420, 600]))}${pickr('vote', '投票', sec([30, 60, 90, 120]))}${pickr('night', '夜', sec([30, 60, 90, 120]))}${pickr('tie', '同票', [['run', '決選投票'], ['random', 'ランダム'], ['none', '処刑なし']])}${pickr('first', '初日の占い', [['white', 'おまかせ1人'], ['none', 'なし']])}${sw('noFirst', '初日の処刑なし')}${sw('reguard', '騎士の連続護衛')}${sw('reveal', '死亡時に役職を公開')}${sw('grave', '墓場で全役職を公開')}</div>`;
 }
 
 const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${location.search}#${R.code}`;
