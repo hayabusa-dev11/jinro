@@ -601,12 +601,16 @@ async function roomKeys(code) {
   return { key, topic: 'jinro-mura/' + [...bits].map(x => x.toString(16).padStart(2, '0')).join('') };
 }
 const EC = { name: 'ECDH', namedCurve: 'P-256' };
-async function identity(code) {
-  let me = store.get('me:' + code);
+// 同じブラウザで同じ部屋を2つ開いたら、2つ目は別の参加者として扱う
+let release = null;
+const claim = code => !navigator.locks ? true : new Promise(res => navigator.locks.request('jinro:' + code, { ifAvailable: true }, l => { res(!!l); if (l) return new Promise(r => { release = r; }); }).catch(() => res(true)));
+const unclaim = () => { release?.(); release = null; };
+async function identity(code, own) {
+  let me = own && store.get('me:' + code);
   if (!me) {
     const k = await sub.generateKey(EC, true, ['deriveKey']);
     me = { id: 'p' + [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join(''), jwk: await sub.exportKey('jwk', k.privateKey), pub: b64(new Uint8Array(await sub.exportKey('raw', k.publicKey))) };
-    store.set('me:' + code, me);
+    if (own) store.set('me:' + code, me);
   }
   me.key = await sub.importKey('jwk', me.jwk, EC, false, ['deriveKey']);
   return me;
@@ -623,13 +627,13 @@ const firstUp = c => new Promise((res, rej) => { const t = setTimeout(() => { c.
 const send = (topic, data, retain) => R.c.publish(`${R.T}/${topic}`, data, { qos: 1, retain: !!retain, properties: { messageExpiryInterval: 86400 } });
 
 async function enterRoom(code, name, create) {
-  const isHost = create || !!store.get('host:' + code);
-  let c, me, k;
+  let isHost = create, own = true, c, me, k;
   const tries = create ? Object.keys(BROKERS) : [code[0]];
   for (const b of tries) {
     if (!BROKERS[b]) throw new Error('code');
     if (create) code = newCode(b);
-    [k, me] = await Promise.all([roomKeys(code), identity(code)]);
+    unclaim(); own = await claim(code) || (await new Promise(r => setTimeout(r, 300)), await claim(code)); isHost = create || (own && !!store.get('host:' + code));
+    [k, me] = await Promise.all([roomKeys(code), identity(code, own)]);
     c = connect(BROKERS[b], k.topic, me.id);
     try { await firstUp(c); break; } catch (e) { c = null; if (b === tries.at(-1)) throw e; }
   }
@@ -654,7 +658,7 @@ async function enterRoom(code, name, create) {
     action({ type: 'join', name });
   }
   hello();
-  store.set('name', name); store.set('last', code);
+  store.set('name', name); if (own) store.set('last', code);
   history.replaceState(null, '', '#' + code);
   $('home').hidden = true; $('room').hidden = false; scrollTo(0, 0);
   render(); wake();
@@ -736,7 +740,7 @@ async function flush(all) {
 }
 function quit(msg) {
   const r = R; R = null; pub = priv = null; sel = [];
-  clearInterval(r?.timer); r?.c.end(false);
+  clearInterval(r?.timer); r?.c.end(false); unclaim();
   store.del('last'); history.replaceState(null, '', location.pathname + location.search);
   $('home').hidden = false; $('room').hidden = true; $('net').hidden = true; delete document.body.dataset.ph; $('msg').textContent = msg || ''; home();
 }
@@ -933,6 +937,7 @@ async function go(create, code) {
   document.querySelectorAll('#enter button').forEach(b => b.disabled = true); $('msg').textContent = '接続中';
   try { await enterRoom(code, name, create); $('msg').textContent = ''; }
   catch (e) {
+    unclaim();
     if (R) { clearInterval(R.timer); R.c.end(true); R = null; pub = priv = null; }
     $('msg').textContent = e.message === 'none' ? 'ルームが見つかりません' : e.message === 'net' ? '接続できませんでした' : 'エラーが起きました';
     if (e.message === 'none') { history.replaceState(null, '', location.pathname + location.search); $('joinrow').hidden = false; $('make').textContent = 'ルームを作る'; }
@@ -944,7 +949,7 @@ $('enter').addEventListener('submit', e => { e.preventDefault(); const h = home(
 $('join').addEventListener('click', () => go(false, $('code').value.trim().toUpperCase()));
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('join').click(); } });
 addEventListener('hashchange', () => { if (!R) home(); });
-{ const h = home(); if (h && store.get('last') === h && $('name').value) go(false, h); } // 再読み込みで復帰
+{ const h = home(); if (h && store.get('last') === h && $('name').value) claim(h).then(ok => { if (ok) { unclaim(); go(false, h); } }); } // 再読み込みで復帰
 }
 </script>
 </body>
