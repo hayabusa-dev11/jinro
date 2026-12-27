@@ -368,7 +368,7 @@ function act(G, id, a, now) {
     const spec = G.phase !== 'lobby';
     const used = G.players.map(q => q.color);
     let color = 0; while (used.includes(color)) color++;
-    G.players.push({ id, name, color, online: true, alive: !spec, spec, role: null, bot: !!a.bot });
+    G.players.push({ id, name, color, online: true, alive: !spec, spec, role: null, bot: !!a.bot, per: a.bot ? newPersona(G) : undefined });
     refreshRoles(G);
     return;
   }
@@ -554,7 +554,7 @@ function advance(G, now) {
       const c = {};
       for (const [f, t] of Object.entries(G.votes)) if (P(G, f)?.alive) c[t] = (c[t] || 0) + (P(G, f).role === 'mayor' ? 2 : 1);
       const top = Math.max(0, ...Object.values(c)), best = Object.keys(c).filter(i => c[i] === top);
-      G.tally = { count: c, votes: { ...G.votes } }; G.tk.votes = { ...G.votes };
+      G.tally = { count: c, votes: { ...G.votes } }; G.tk.votes = { ...G.votes }; G.tk.shown = null;
       let x = null;
       if (best.length === 1) x = best[0];
       else if (best.length > 1) {
@@ -569,6 +569,7 @@ function advance(G, now) {
         return enter(G, 'exec', now);
       }
       if (x) kill(G, x, 'exec', list);
+      if (x) G.tk.shown = x;
       G.lastExec = x ? { id: x, extra: list.slice(1).map(d => d.id) } : null;
       log(G, x ? `${nm(G, x)} が処刑された` : '誰も処刑されなかった');
       if (list.length > 1) log(G, `${list.slice(1).map(d => nm(G, d.id)).join('・')} も死亡した`);
@@ -658,7 +659,7 @@ function tick(G, now) {
   if (['lobby', 'over'].includes(G.phase)) return;
   bots(G, now);
   // 生存者がCPUだけなら議論を短縮
-  if (G.phase === 'day' && !alive(G).some(p => !p.bot)) G.deadline = Math.min(G.deadline, now + 8000);
+  if (G.phase === 'day' && !alive(G).some(p => !p.bot)) G.deadline = Math.min(G.deadline, now + 30000);
   if ((G.deadline && now >= G.deadline) || complete(G)) advance(G, now);
 }
 
@@ -672,7 +673,7 @@ function pubView(G) {
     win: G.win, winners: over ? G.winners : null, lovers: over ? G.lovers : null,
     doneN: al.filter(p => done(G, p)).length, aliveN: al.length,
     players: G.players.map(p => ({
-      id: p.id, name: p.name, color: p.color, bot: p.bot, online: p.online || p.bot, alive: p.alive, spec: p.spec,
+      id: p.id, name: p.name, color: p.color, bot: p.bot, per: p.bot && G.phase === 'lobby' ? per(p).n : undefined, online: p.online || p.bot, alive: p.alive, spec: p.spec,
       ok: openReady && p.alive && done(G, p), role: p.role && (over || G.open[p.id] || (G.set.reveal && !p.alive)) ? p.role : null,
     })),
   };
@@ -695,100 +696,257 @@ function privView(G, id) {
     ch, chat: ch && ch !== 'day' ? G.chat[ch] : [],
   };
 }
-if (typeof module !== 'undefined') module.exports = { seers, suspect, ROLES, TEAMS, preset, setupError, roleSum, newGame, act, tick, pubView, privView, need, targets, P, isWolf, judge, kill, advance, voteKey, MINP, MAXP };
-// CPUの会話。公開情報と、そのCPU自身が知っていることだけを使う。
-const newTalk = () => ({ at: 0, q: [], n: {}, total: 0, recent: [], heat: {}, spoke: {}, claims: [], plan: {}, told: {}, votes: null, stage: '' });
-// 口調: 0=くだけた 1=ていねい 2=ぶっきらぼう
-const LINES = {
-  hello: [['よろしくー', 'きたよ', 'やろうやろう'], ['よろしくお願いします', 'お手柔らかにお願いします'], ['よろしく', '負けない']],
-  gg: [['おつかれ！', 'もう一回やろう！', '楽しかったー'], ['おつかれさまでした', 'いい勝負でしたね'], ['おつかれ', '次は勝つ']],
-  first: [['おはよー、誰が人狼なんだろ', 'まずは話そう！', '人狼、名乗り出てもいいよ？'], ['おはようございます。慎重にいきましょう', 'まず役職のある方の話を聞きたいです'], ['おはよう。始めよう', '全員疑ってる']],
-  died: [['{x}がやられた…', 'うそ、{x}が…'], ['{x}さんが犠牲に…', '{x}さん、残念です'], ['{x}が消えたか', '{x}か。なぜ狙われた？']],
-  nodead: [['誰も死んでない！やった！', '全員いる！守られた？'], ['犠牲者なしですね。よかったです', '騎士のおかげでしょうか'], ['全員無事か', '誰か守ったな']],
-  bread: [['パンおいしい', '今日もパンだ！'], ['パンが届いています。ありがたいですね'], ['パン屋は生きてるな']],
-  sus: [['{x}がなんか怪しい', '{x}、人狼っぽくない？', '勘だけど{x}かな', '{x}に入れようかな', '{x}の話、なんか変'], ['{x}さんが少し気になります', '私は{x}さんを疑っています', '今のところ{x}さんでしょうか', '{x}さんの発言が引っかかります'], ['{x}だと思う', '{x}が怪しい', '{x}に入れる', '{x}、信用できない']],
-  susVote: [['{x}、昨日{y}に入れてたよね？あやしい', '昨日{x}が{y}に投票したの、気になる'], ['昨日{x}さんが{y}さんに投票した理由を聞きたいです'], ['{x}、昨日なぜ{y}に入れた？']],
-  susBlack: [['{y}が{x}は人狼って言ってたし、{x}でしょ', '{x}は黒出されてるもんね'], ['{y}さんの結果を信じて、{x}さんを疑います'], ['{y}の結果どおり{x}だ']],
-  why: [['{y}が怪しかったから！', 'なんとなく{y}かなって'], ['{y}さんが怪しく見えたからです', '消去法で{y}さんでした'], ['{y}が怪しかった。それだけだ', '勘だ']],
-  quiet: [['{x}、静かじゃない？', '{x}もしゃべってー'], ['{x}さんの意見も聞きたいです'], ['{x}、黙ってるな', '{x}、何か言え']],
-  two: [['{x}と{y}、どっちかが偽物だよね', '占い師が2人…どっちが本物？'], ['{x}さんと{y}さん、どちらかが嘘をついていますね'], ['{x}か{y}、片方は偽物だ']],
-  noseer: [['占い師いないの？', '占い師さん出てきてー'], ['占い師の方、いらっしゃいますか？'], ['占い師は出てこい']],
-  deny: [['え、違うよ！', '人狼じゃないって！', 'なんで疑うの？'], ['私は人狼ではありません', '誤解です。信じてください'], ['違う', '疑う相手を間違えてる']],
-  denyBlack: [['{y}は偽物だよ！人狼じゃない！', '{y}、嘘ついてる！'], ['{y}さんの結果は嘘です'], ['{y}は偽物だ']],
-  plead: [['お願い、残して！', 'ここで選ぶの違うって！'], ['どうか考え直してください'], ['やめておけ。後悔するぞ']],
-  role: [['ただの村人だよ', '普通の村人！'], ['私は村人です', '特別な役職はありません'], ['村人だ', '言う必要あるか？']],
-  yes: [['うーん、どうだろ', 'たしかにー', 'もうちょっと考える'], ['そうかもしれませんね', '難しいですね'], ['さあな', '考えてる']],
-  hi: [['おはよ！', 'やあ'], ['こんにちは'], ['ああ']],
-  coSeer: [['占い師だよ！', '占い師、出ます！'], ['私が占い師です', '占い師として名乗り出ます'], ['占い師だ']],
-  coMed: [['霊媒師だよ！'], ['私が霊媒師です'], ['霊媒師だ']],
-  black: [['{x}は人狼！', '占ったら{x}が人狼だった！'], ['占いの結果、{x}さんは人狼です'], ['{x}は人狼だ']],
-  white: [['{x}は人狼じゃなかった', '{x}は白！'], ['{x}さんは人狼ではありませんでした'], ['{x}は白だ']],
-  mblack: [['昨日処刑した{x}、人狼だったよ！'], ['処刑された{x}さんは人狼でした'], ['{x}は人狼だった']],
-  mwhite: [['{x}は人狼じゃなかった…'], ['{x}さんは人狼ではありませんでした'], ['{x}は人狼じゃなかった']],
-  hunt: [['今夜は{x}にしない？', '{x}を狙おう'], ['{x}さんはどうでしょう', '{x}さんを狙いませんか'], ['{x}だ', '{x}を狙う']],
-  dead: [['やられたー', 'あとは見守ろ'], ['無念です…', '残った皆さんに託します'], ['やられた', 'ここまでか']],
-  idle: [['うーん、難しい', 'みんなどう思う？', '誰に入れるか迷う'], ['皆さんの考えを聞かせてください', 'まだ決め手がありませんね'], ['情報が足りない', '時間がないぞ']],
+if (typeof module !== 'undefined') module.exports = { seers, suspect, TALK, COMMON, PERSONAS, per, ROLES, TEAMS, preset, setupError, roleSum, newGame, act, tick, pubView, privView, need, targets, P, isWolf, judge, kill, advance, voteKey, MINP, MAXP };
+// CPUの性格とセリフ。{x}{y}は人の名前。「|」区切りで1つ選ぶ
+// talk=口数 logic=根拠の重さ crowd=周りに流されやすさ grudge=疑われたときの根の持ち方 bite=言い返す率 bluff=ウソで名乗る率 base=ない場面で借りる口調
+const PERSONAS = {
+  genki: { n: '元気', base: 'casual', talk: 1.4, logic: .8, crowd: 1, grudge: .5, bite: .3, bluff: 1 },
+  polite: { n: 'ていねい', base: 'formal', talk: 1, logic: 1.2, crowd: .8, grudge: .4, bite: .2, bluff: 1 },
+  blunt: { n: 'ぶっきらぼう', base: 'short', talk: .6, logic: 1, crowd: .4, grudge: .8, bite: .5, bluff: 1 },
+  logic: { n: '理屈っぽい', base: 'formal', talk: 1.2, logic: 1.9, crowd: .3, grudge: .1, bite: .3, bluff: 1.2 },
+  hot: { n: '怒りっぽい', base: 'short', talk: 1.3, logic: .7, crowd: .7, grudge: 2, bite: .85, bluff: .8 },
+  airy: { n: '天然', base: 'casual', talk: 1, logic: .3, crowd: 1.2, grudge: .1, bite: .1, bluff: .6 },
+  timid: { n: '弱気', base: 'formal', talk: .7, logic: .8, crowd: 2, grudge: .5, bite: .08, bluff: .4 },
+  joker: { n: 'お調子者', base: 'casual', talk: 1.4, logic: .6, crowd: 1, grudge: .6, bite: .45, bluff: 1.8 },
 };
+const TALK = {
+  genki: {
+    hello: 'やっほー！よろしくね！|きたよー！今日は勝つぞー！|よろしく！楽しみ！', gg: 'おつかれー！めっちゃドキドキした！|楽しかった！もう一回やろ！|うわー、終わったー！',
+    first: 'おはよ！この中に人狼いるんだよね…信じらんない！|おはよー！とりあえず全員しゃべろ！|朝だよ！みんな昨日眠れた？',
+    died: '{x}…うそでしょ…|え、{x}が！？やだー！|{x}の分までがんばる！', nodead: 'え、全員いる！すごい！|やったー！誰も減ってない！|騎士さんありがとー！',
+    sus: '{x}、なんか引っかかるんだよね！|うーん、私のセンサーは{x}って言ってる！|{x}、さっきから気になってた！', rVote: '{x}、昨日{y}に入れてたよね？あれ何で？|昨日の{x}の票、{y}だったよね。ちょっと変じゃない？',
+    rBlack: '{y}が{x}は黒って言ってたよ！もう決まりじゃない？|だって{x}、{y}に黒出されてるもん！', rDead: 'ねえ、{y}って{x}のこと疑ってたよね？それで消されたんじゃ…|{y}が疑ってた{x}、やっぱり怪しくない？', rMe: '{x}、さっき私のこと疑ったでしょ！逆に怪しい！|私を疑う{x}のほうが怪しいもん！',
+    agree: 'わかる！{x}だよね！|私もそれ思ってた！{x}！|それだ！', disagree: 'えー、{x}は違う気がするなあ|待って待って、{x}じゃないと思う！', deny: 'ちがうちがう！村人だって！|えー！？私！？ないない！|ちょっと！信じてよー！', counter: 'ええっ、{y}こそ怪しいからね！？|そう言う{y}はどうなのさ！',
+    whySus: 'んー、直感！でも当たるんだよ、私の直感！|なんかね、話し方がいつもと違う感じ！', quiet: '{x}ー！起きてるー？|{x}の話も聞きたいな！', ask: 'ねえ{x}、誰が怪しいと思う？|{x}はどう？気になる人いる？', idle: 'んー、頭がぐるぐるしてきた！|誰も人狼に見えないよー！|誰かヒントちょうだい！',
+    yes: 'うんうん！|なるほどー！|たしかに！|え、ほんと？', hurry: 'もう時間ないよ！決めよ！|やばい、もうすぐ投票！', decide: '私は{x}に入れるね！|{x}でいく！ごめん！', trust: '私は{x}の占い、信じる！|{x}が本物だと思うな！', role: '村人だよ！ふつうの！|ひみつ！…うそ、村人！', execed: '{x}…これで合ってたのかな|うう、{x}、ごめんね！', plead: '待って待って！私じゃないってばー！|お願い！残してくれたら絶対役に立つ！', dead: 'うわーん、やられたー！|みんな、あとはまかせた！',
+  },
+  polite: {
+    hello: 'よろしくお願いいたします|お手柔らかにお願いしますね|皆さん、よろしくお願いします', gg: 'お疲れさまでした。良い勝負でしたね|ありがとうございました。またぜひ|最後まで読めませんでした。お見事です',
+    first: 'おはようございます。まずは落ち着いて話しましょう|おはようございます。気になることがある方はいらっしゃいますか|さて、どなたから話しましょうか',
+    died: '{x}さん…残念です|{x}さんが選ばれた理由を考えたいですね|{x}さんのぶんも、しっかり考えましょう', nodead: '皆さんご無事で何よりです|犠牲者なしですね。守った方がいるのでしょうか|ひとまず安心しました',
+    sus: '失礼ながら、{x}さんが少し気になっています|{x}さんのお考えをもう少し聞きたいです|今のところ、{x}さんを疑わざるを得ません', rVote: '{x}さん、昨日{y}さんに投票された理由を伺えますか？|昨日、{x}さんは{y}さんに入れていましたね。少し気になっています',
+    rBlack: '{y}さんの占いで{x}さんに黒が出ています。無視はできません|{x}さんは{y}さんから人狼と言われています。説明をお願いします', rDead: '亡くなった{y}さんは、{x}さんを疑っていましたね|{y}さんの疑いが{x}さんに向いていたのは、偶然でしょうか', rMe: '{x}さんに疑われましたが、心当たりがなくて…かえって気になります|私を疑う{x}さんの意図が気になります',
+    agree: '私も{x}さんには同じ印象です|同感です。{x}さんは気になりますね|おっしゃるとおりかと', disagree: '私は{x}さんではないように思います|{x}さんと決めるのは、まだ早いのでは', deny: '私は人狼ではありません。落ち着いて考えてください|誤解です。どうか信じてください|そう見えたなら申し訳ないですが、違います', counter: 'お言葉ですが、{y}さんのほうが気になります|私を疑う前に、{y}さんもご説明を',
+    whySus: 'はっきりした証拠はないのですが、受け答えに違和感がありました|消去法です。ほかの方のほうが自然に見えました', quiet: '{x}さん、よろしければご意見をお聞かせください|{x}さんはどうお考えですか', ask: '{x}さんは、どなたが気になりますか？|{x}さんのご意見を参考にさせてください', idle: '難しいですね…|もう一度、昨日からの流れを振り返りたいです|焦らず考えましょう',
+    yes: 'なるほど|そういう見方もありますね|確かにそうかもしれません|参考になります', hurry: 'そろそろ時間です。考えをまとめましょう|投票が近いですね', decide: '私は{x}さんに投票するつもりです|心苦しいですが、{x}さんに入れます', trust: '今のところ、{x}さんの占いを信じています|{x}さんを本物と見て進めたいです', role: '特別な力のない村人です|村人です。お役に立てず恐縮ですが', execed: '{x}さん、お疲れさまでした…|{x}さんで正しかったことを祈ります', plead: 'どうか、もう一度考え直していただけませんか|私を選ぶと、村が不利になります', dead: '無念です。皆さん、あとは頼みます|ここから見守っています',
+  },
+  blunt: {
+    hello: 'よろしく|…よろしく|手加減はしない', gg: 'おつかれ|悪くなかった|次は負けない', first: '始めよう|おはよう。で、誰だ|全員怪しい', died: '{x}か|{x}がやられた。理由があるはずだ|…{x}', nodead: '全員いるな|外したか、守られたか|静かな夜だった',
+    sus: '{x}だ|{x}が怪しい|{x}、説明しろ', rVote: '{x}。昨日、なぜ{y}に入れた|{x}は昨日{y}に投票した。理由は？', rBlack: '{x}は{y}に黒を出された。それで十分だ|{y}の占いだと{x}は人狼だ', rDead: '{y}は{x}を疑ってた。で、消された|{y}が死んで得をするのは{x}だ', rMe: '{x}が俺を疑った。怪しいのはそっちだ|{x}、的外れだ。わざとか？',
+    agree: '同意|{x}だな|だろうな', disagree: '{x}は違う|{x}じゃない。よく見ろ', deny: '違う|勝手に決めるな|外れだ', counter: '{y}、お前こそ何者だ|{y}が言うな',
+    whySus: '勘だ|目を見ればわかる|ほかにいない', quiet: '{x}、黙るな|{x}。何か言え', ask: '{x}、誰だと思う|{x}の考えは？', idle: '…|情報が足りない|誰か隠してるな', yes: 'ああ|そうか|好きにしろ|…考えとく', hurry: '時間がない|決めろ', decide: '{x}に入れる|{x}。以上だ', trust: '{x}は本物だ|{x}に乗る', role: '村人だ|言う必要があるか？', execed: '…{x}、悪いな|終わったか', plead: 'やめておけ|俺を消しても人狼は残るぞ', dead: '…ここまでか|あとは任せた',
+  },
+  logic: {
+    hello: 'よろしく。確率で考えていきます|よろしくお願いします。メモの準備はできています', gg: 'なるほど、そういう配役でしたか|興味深い試合でした。敗因を分析したいですね|おつかれさまでした。読みが半分外れました',
+    first: '情報を整理しましょう。まず役職持ちの確認からです|初日は手がかりが少ない。発言量を見ましょう|おはようございます。前提を確認します。この中に必ず人狼がいます',
+    died: '{x}さんが襲われた。人狼にとって邪魔だったということです|{x}さんですか。昨日の発言を思い出しましょう', nodead: '犠牲者ゼロ。護衛成功か、襲撃が効かない相手だったか、です|全員生存。可能性は2つか3つに絞れます',
+    sus: '消去法でいくと{x}さんが残ります|現時点で一番説明がつかないのが{x}さんです|確率でいえば{x}さんが高めです', rVote: '事実を確認します。昨日、{x}さんは{y}さんに投票しました。根拠は？|投票の記録では{x}さんから{y}さんに票が入っています。ここが気になります',
+    rBlack: '{y}さんが本物なら、{x}さんは人狼です|{x}さんには{y}さんの黒判定があります。まずここを処理すべきです', rDead: '亡くなった{y}さんは{x}さんを疑っていました。口封じの線があります|襲撃先の{y}さんと、疑われていた{x}さん。関係を疑うべきです', rMe: '{x}さんは私を疑いましたが、根拠が弱い。逆に不自然です|私を疑うのは構いませんが、{x}さんの理屈は通っていません',
+    agree: '同じ結論です。{x}さんが最有力ですね|筋が通っています。私も{x}さんです', disagree: '{x}さんだとすると行動に説明がつきません|{x}さん説は根拠が薄いですね', deny: '私が人狼なら、こんな目立ち方はしません|否定します。私を疑う根拠を示してください|論理が飛躍しています', counter: '{y}さん、その主張で得をするのは誰でしょう|では{y}さんが人狼でないという根拠は？',
+    whySus: '全員を比べて、白い材料が一番少ないからです|発言の中身に対して情報量が少ないからです', quiet: '{x}さん、発言がないと判断できません|{x}さんのデータが足りません。何か話してください', ask: '{x}さんは誰を疑っていますか。理由もお願いします|{x}さんの推理を聞かせてください', idle: 'まだ断定できる材料がありません|票の流れをもう一度見直しましょう|感情ではなく事実で考えましょう',
+    yes: '興味深い指摘です|一理あります|その可能性は否定できません|記録しておきます', hurry: '残り時間がわずかです。候補を絞りましょう|そろそろ結論を出すべきです', decide: '結論です。{x}さんに投票します|期待値で考えて、{x}さんに入れます', trust: '対抗がいない以上、{x}さんを本物と見るのが自然です|{x}さんの占いを軸に考えましょう', role: '村人です。推理で貢献します|役職はありません。それ以上でも以下でもないです', execed: '{x}さんの正体がわかれば、一気に進みます|さて、これで何日目に終わるか…', plead: '私を処刑すると、村は1人分不利になります。計算してください|冷静に。私を選ぶ理由はありません', dead: 'なるほど、私が邪魔でしたか|推理は途中ですが、仕方ありません',
+  },
+  hot: {
+    hello: 'よろしく！絶対負けねえ！|やるからには勝つぞ', gg: 'くっそー、もう一回だ！|今のは熱かったな！|はー、疲れた！', first: 'さっさと人狼見つけるぞ！|おい、怪しいやつは今のうちに名乗れ|朝からピリピリするな…俺もだけど',
+    died: '{x}をやったやつ、絶対許さねえ|くそっ、{x}が…！|ふざけんなよ、{x}が何したってんだ', nodead: 'よっしゃ！ざまあみろ人狼！|全員いるな！この勢いで決めるぞ', sus: 'どう考えても{x}だろ！|{x}、さっきから気に入らねえ|{x}！何か隠してんだろ！',
+    rVote: 'おい{x}、昨日なんで{y}に入れたんだよ！|{x}が{y}に投票したの、忘れてねえからな', rBlack: '{x}は{y}に黒出されてんだぞ！もう決まりだろ！|言い訳すんな{x}！{y}の占いが出てんだよ', rDead: '{y}は{x}を疑ってた！だからやられたんだろ！|{y}の敵討ちだ。{x}、お前だな？', rMe: '{x}、さっき俺を疑ったよな？覚えてるぞ|俺を疑うとか、{x}が人狼だろ！',
+    agree: 'だよな！{x}だよな！|よし、{x}で決まりだ！', disagree: 'はあ？{x}は違うだろ！|{x}を疑うのは筋違いだ！', deny: 'はあ！？俺じゃねえよ！|ふざけんな！どこ見てんだ！|違うっつってんだろ！', counter: '{y}！お前が一番怪しいんだよ！|{y}に言われたくねえ！', whySus: '理由？顔だよ顔！|うるせえ、わかるんだよ！', quiet: '{x}！黙ってんじゃねえ！|おい{x}、寝てんのか？', ask: '{x}はどう思ってんだ？はっきり言えよ|おい{x}、誰に入れる？',
+    idle: 'あーもう、イライラする！|誰も本当のこと言わねえな|チッ、わかんねえ…', yes: 'おう|まあ、それはそうだな|本当かよ|お、おう…', hurry: '時間ねえぞ！決めろ！|グズグズすんな、投票だ！', decide: '俺は{x}に入れる！文句あるか！|{x}だ！もう決めた！', trust: '{x}は本物だ。俺は信じるぞ|{x}に乗った！', role: '村人だよ！悪いか！|ただの村人だ。文句あんのか', execed: '…{x}、恨むなよ|これで外れてたら最悪だな…', plead: 'ふざけんな！俺じゃねえって！|後悔すんぞ、お前ら！', dead: 'くっそー！覚えてろ！|やられた…！仇は取ってくれ！',
+  },
+  airy: {
+    hello: 'あ、もう始まってた？よろしくね〜|よろしく〜。人狼ってどっちが勝てばいいんだっけ', gg: 'え、終わったの？|楽しかったね〜。で、誰が人狼だったの？|おつかれ〜。おなかすいた', first: 'おはよ〜。朝ごはん何食べた？|ふわあ…あれ、みんなもう集まってる|今日っていい天気だね〜',
+    died: 'あれ、{x}は？寝坊？|え…{x}、もう来ないの…？|{x}、昨日まで元気だったのに', nodead: 'みんなおはよ〜。全員いるね〜|あれ、今日は平和？', sus: 'なんとなくだけど、{x}かなあ|{x}、しっぽ見えた気がする|{x}って犬っぽいよね。あ、狼か',
+    rVote: 'そういえば{x}、昨日{y}に入れてたよね？なんで〜？|{x}は{y}がきらいなの？昨日入れてたから', rBlack: '{y}が{x}は人狼って言ってたよ〜？|あれ、{x}って黒い人じゃなかったっけ', rDead: '{y}、{x}のこと気にしてたよね〜|{y}が疑ってたの、{x}だった気がする', rMe: '{x}、さっき私のこと疑ってた？なんで〜？|{x}に疑われちゃった。えへへ',
+    agree: 'あ〜、{x}ね。わかる〜|じゃあ私も{x}で〜', disagree: 'え〜、{x}はいい人だよ〜|{x}じゃないと思うな〜。なんとなく', deny: 'え、私？違うと思う…たぶん|ん〜？人狼じゃないよ〜|私が人狼だったら、もう寝言でバレてるよ〜', counter: 'え〜、じゃあ{y}は？|{y}もけっこう怪しいよ〜？', whySus: 'えっとね、なんとなく！|夢に出てきたから〜', quiet: '{x}〜、おなか痛い？|{x}、起きてる〜？', ask: '{x}はどう思う〜？私ぜんぜんわかんない|ねえねえ{x}、誰だと思う〜？',
+    idle: '話が難しくなってきた…|えっと、今なんの話だっけ|人狼さん、手あげて〜|おやつの時間にしない？', yes: 'ほえ〜|そうなんだ〜|へえ〜、すごいね|うん？うん！', hurry: 'あ、もう終わり？どうしよう|え、投票？誰にしよ〜', decide: 'じゃあ{x}にしよっかな〜|{x}に入れるね。違ったらごめ〜ん', trust: '{x}の占い、当たりそうだよね〜|私は{x}についてく〜', role: '村人だよ〜。たぶん|えっとね、カードには村人って書いてあった', execed: 'ばいばい、{x}…|{x}、怒ってるかな…', plead: 'え、私なの？なんで〜？|私、まだおやつ食べてないのに…', dead: 'あれ、ここどこ？|やられちゃった〜。見てるね〜',
+  },
+  timid: {
+    hello: 'よ、よろしくお願いします…|緊張します…よろしくお願いします', gg: 'はあ…やっと終わった…|怖かったけど、楽しかったです|お疲れさまでした…心臓に悪い…', first: 'お、おはようございます…|あの…誰が人狼か、見当もつかなくて…|こわいけど、がんばります…',
+    died: '{x}さんが…次は私かも…|うそ…{x}さん…|ひっ…{x}さんが…', nodead: 'よかった…みんないる…|ほっとしました…', sus: 'あの…違ってたらごめんなさい。{x}さんがちょっと…|{x}さんが、少しだけ怖いです…|言いにくいんですけど…{x}さんかなって',
+    rVote: 'えっと…{x}さん、昨日{y}さんに入れてましたよね…？|昨日の{x}さんの票が{y}さんだったの、ちょっと気になって…', rBlack: '{y}さんが{x}さんは人狼って…怖いです…|{x}さん、黒って言われてましたよね…？', rDead: '{y}さん、{x}さんを疑ってましたよね…だからかな…|{y}さんが心配してたのは{x}さんでした…', rMe: '{x}さんに疑われて、ショックでした…|私を疑った{x}さんが、逆に怖くなってきました…',
+    agree: 'わ、私も{x}さんかなって…|みんながそう言うなら…{x}さんで…', disagree: 'あの…{x}さんは違う気がします…|{x}さんは、悪い人に見えないです…', deny: 'ち、違います！私じゃないです…！|信じてください…お願いします…|え…私ですか…？違います…', counter: 'で、でも…{y}さんだって怪しいです…！|そ、そう言う{y}さんはどうなんですか…',
+    whySus: 'うまく言えないんですけど…なんとなく怖くて…|ごめんなさい、はっきりした理由はないです…', quiet: '{x}さん…大丈夫ですか…？|{x}さんが静かだと、不安になります…', ask: '{x}さんは…誰だと思いますか…？|あの、{x}さんの意見に乗ってもいいですか…？', idle: 'どうしよう…全然わからない…|誰を信じたらいいんですか…|うう…胃が痛い…', yes: 'そ、そうですね…|なるほど…|えっと、はい…|そうなんですか…？', hurry: 'も、もう時間が…|どうしよう、決められない…', decide: 'ごめんなさい…{x}さんに入れます…|{x}さん…恨まないでください…', trust: '{x}さんを信じたいです…|{x}さんが本物なら、守ってほしいです…', role: 'む、村人です…ほんとに…|何もできない村人です…すみません…', execed: '{x}さん…ごめんなさい…|これでよかったのかな…', plead: 'お願いです…私、何もしてません…|うう…やっぱり私なんですね…', dead: 'やっぱり狙われた…|短い間でしたが…ありがとうございました…',
+  },
+  joker: {
+    hello: 'どうもー！人狼です！あ、うそうそ|よろしくー！俺を信じて！…って怪しい？', gg: 'いやー、名演技だったでしょ？|おつかれー！アンコールある？|俺の活躍、見てた？見てない？そっか', first: 'おはよー！人狼の人ー、手あげてー！…ですよねー|みんな顔こわいって！リラックスリラックス|さあ始まりました、ウソつき選手権！',
+    died: '{x}…まだツッコミもらってないのに…|うわ、{x}か。笑えないな、これは|{x}のぶんまでボケるわ', nodead: '人狼さん、寝坊した？|全員生存！乾杯しよ乾杯！', sus: '{x}、口元に羽ついてるぞ？鶏食べた？|はい{x}！今、目そらした！|俺の占い（勘）によると…{x}！',
+    rVote: '{x}さーん、昨日{y}に入れた理由、3文字でどうぞ！|昨日{x}が{y}に入れてたの、俺は見逃してないぜ？', rBlack: '{x}、{y}に黒出されてんじゃん！どうすんの！？|{y}いわく{x}は真っ黒。焦げてるレベル', rDead: '{y}、{x}のこと疑ってたよなー。で、これ。わかりやすっ|{y}の遺言は「{x}が怪しい」…って俺は受け取った', rMe: '{x}、俺のこと疑ったよね？傷ついたわー、疑い返すわー|俺を疑うとは、{x}もなかなかやるね。怪しい！',
+    agree: '{x}に一票！…あ、まだ早い？|それな！{x}な！', disagree: 'いやー、{x}はシロでしょ。洗いたてくらいシロ|{x}？ないない、あれはただの天然', deny: 'バレたか！…いや違うから！本気にしないで！|俺が人狼なら、もっと面白いウソつくって|ちょ、冤罪！弁護士呼んで！', counter: 'おっと、{y}さん？その言葉、鏡に向かってどうぞ|そういう{y}こそ、しっぽしまい忘れてない？',
+    whySus: '理由？ノリ！|俺の第六感が踊りだしたから', quiet: '{x}、充電切れた？|おーい{x}、出番だぞー', ask: '{x}先生、本日の人狼は誰でしょう！|はい{x}！3秒で怪しい人！', idle: '誰もボケないから俺が全部やってる件|この空気、人狼より怖いんだけど|誰か面白いこと言って。俺以外で', yes: 'ほうほう|それなー|座布団一枚！|一理ある。二理はない', hurry: 'はい、まもなく閉店のお時間でーす|残りわずか！お早めにお決めください！', decide: '俺の一票は{x}へ！お届け先に間違いなし！|ごめんな{x}、入れるわ', trust: '{x}の占い、推せるわー|{x}が本物に、俺のおやつを賭ける', role: '村人です。ギャグ担当の|正体？通りすがりの村人だよ', execed: '{x}、いいやつだったよ…たぶん|{x}ー！フォーエバー！', plead: '待って！まだネタが残ってる！|俺がいなくなったら誰が盛り上げるの！？', dead: 'えー、出番終わり！？|舞台袖から見てるわー',
+  },
+};
+// 性格ごとに分けない場面
+const COMMON = {
+  casual: { bread: 'パンおいしい！|今日もパンが届いてる！|焼きたてだ！', diedSeer: '占い師って言ってた{x}が…本物だったのかな|{x}がやられたってことは、本物だったんじゃ？', two: '{x}と{y}、どっちかがウソついてるよね|占い師が2人…どっちが本物？', noseer: '占い師いないのー？|占い師さん、出てきてほしいな', denyBlack: '{y}は偽物だよ！|えっ、{y}がウソついてる！', coSeer: '実は、占い師です！|占い師だよ、聞いて！', coMed: '霊媒師だよ！', black: '{x}は人狼！|{x}、真っ黒だったよ', white: '{x}は人狼じゃなかったよ|{x}は白！', mblack: '昨日処刑した{x}、人狼だった！', mwhite: '{x}は人狼じゃなかった…', hunt: '今夜は{x}にしない？|{x}いこうよ', huntSeer: '占い師の{x}、消しとく？|{x}に占われる前にやろう', okWolf: 'おっけー、{x}ね！|{x}でいこう！', regret: '{x}、人狼じゃなかった…やっちゃった|{x}、ごめん…', hit: '{x}が人狼だった！やった！|よし、{x}で当たり！', voteTalk: 'んー、決めた！|ごめんね、入れるね', thanks: 'いえいえ！|どういたしまして！', laugh: 'あはは|笑った', doubt: 'ほんとかなあ？|うーん、まだ信じきれない', believe: 'わかった、信じる！|そこまで言うなら信じるよ', coHear: 'え、{x}が占い師なの！？|おお、{x}が占い師！', hi: 'おはよ！|やっほー', why: '{y}が怪しく見えたからだよ|あのときは{y}だと思ったんだもん', tail: '…って思うんだけど、どう？|みんなはどう思う？', deadTalk: '見てるだけってもどかしいね|こっちはのんびりだよ', pardon: 'え、プリンスだったの！？' },
+  formal: { bread: 'パンが届いています。ありがたいですね|今朝のパンも良い香りです', diedSeer: '占い師を名乗っていた{x}さんが襲われた…本物だった可能性がありますね|{x}さんの占い結果を、もう一度思い出しましょう', two: '{x}さんと{y}さん、どちらかが嘘をついていますね|占い師が2人。どちらかは偽物です', noseer: '占い師の方、いらっしゃいますか？|そろそろ占い師の方に出てきてほしいです', denyBlack: '{y}さんの結果は嘘です。私は人狼ではありません|{y}さんは偽物だと思います', coSeer: '私が占い師です|占い師として名乗り出ます', coMed: '私が霊媒師です', black: '{x}さんは人狼です|{x}さんから黒が出ました', white: '{x}さんは人狼ではありませんでした|{x}さんは白です', mblack: '昨日処刑された{x}さんは、人狼でした', mwhite: '{x}さんは人狼ではありませんでした', hunt: '今夜は{x}さんでどうでしょう|{x}さんがよいかと', huntSeer: '占い師の{x}さんを先に狙いませんか|{x}さんは危険です。今夜のうちに', okWolf: 'わかりました、{x}さんですね|{x}さんで合わせます', regret: '{x}さんは人狼ではなかった…申し訳ないことをしました|{x}さんを疑ったのは間違いでしたね', hit: '{x}さんが人狼でしたね。一歩前進です|読みどおり、{x}さんでした', voteTalk: '…決めました|慎重に選びます', thanks: 'いえ、こちらこそ|どういたしまして', laugh: 'ふふ|少し和みました', doubt: 'そう言われても、すぐには信じられません|もう少し根拠がほしいです', believe: 'わかりました。信じましょう|その言葉を信じます', coHear: '{x}さんが占い師なのですね。結果を聞かせてください|{x}さん、名乗り出てくれてありがとうございます', hi: 'おはようございます|こんにちは', why: '{y}さんが一番気になっていたからです|迷った末に{y}さんにしました', tail: '皆さんはどう思いますか？|違うという方がいれば教えてください', deadTalk: 'ここからだと、よく見えますね|見守ることしかできません', pardon: 'プリンスだったのですね…失礼しました' },
+  short: { bread: 'パン屋は生きてるな|パンか。もらう', diedSeer: '{x}は本物の占い師だったかもな|占い師の{x}がやられた。まずいな', two: '{x}か{y}、片方は偽物だ|占い師が2人いるぞ', noseer: '占い師は出てこい|占い師、隠れてるのか？', denyBlack: '{y}は偽物だ|{y}、嘘をつくな', coSeer: '占い師だ|言っておく。占い師だ', coMed: '霊媒師だ', black: '{x}は人狼だ|{x}、黒だ', white: '{x}は白だ|{x}は人狼じゃない', mblack: '{x}は人狼だった', mwhite: '{x}は人狼じゃなかった', hunt: '{x}だ|今夜は{x}を狙う', huntSeer: '占い師の{x}からだ|{x}は邪魔だ', okWolf: '{x}だな|わかった、{x}で', regret: '{x}は違ったのか…|くそ、{x}は人狼じゃなかった', hit: '{x}が人狼だったな|当たりだ', voteTalk: '決めた|迷うことはない', thanks: '気にするな|おう', laugh: 'ふっ|笑ってる場合か', doubt: '口では何とでも言える|信じる理由がない', believe: 'わかった|一度だけ信じる', coHear: '{x}が占い師か。結果は？|{x}、本物だろうな', hi: 'おう|ああ', why: '{y}が怪しかった|{y}だと思ったからだ', tail: '違うか？|異論は？', deadTalk: '見てるしかないな|誰か気づけよ…', pardon: 'プリンスか。運がいいな' },
+};
+// CPUの会話。公開情報と、そのCPU自身が知っていることだけを使う。セリフは lines.js
+const newTalk = () => ({ at: 0, q: [], n: {}, total: 0, recent: [], heat: {}, spoke: {}, claims: [], plan: {}, told: {}, votes: null, acc: [], why: {}, once: {}, last: null, stage: '' });
 const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; return (h ^ (h >>> 15)) >>> 0; };
+const PKEYS = Object.keys(PERSONAS);
+const perKey = p => PERSONAS[p.per] ? p.per : PKEYS[hash(p.id) % PKEYS.length], per = p => PERSONAS[perKey(p)];
+function newPersona(G) { // 部屋の中でなるべく性格がかぶらないように選ぶ
+  const n = k => G.players.filter(p => p.per === k).length, min = Math.min(...PKEYS.map(n));
+  return pick(PKEYS.filter(k => n(k) === min));
+}
 function line(G, p, k, v = {}) {
-  const all = LINES[k][hash(p.id) % 3], fresh = all.filter(s => !G.tk.recent.includes(s)), s = pick(fresh.length ? fresh : all);
-  G.tk.recent = [...G.tk.recent, s].slice(-14);
+  const all = (TALK[perKey(p)][k] || COMMON[per(p).base][k]).split('|'), key = s => perKey(p) + s, R = G.tk.recent;
+  const fresh = all.filter(s => !R.includes(key(s)));
+  const s = fresh.length ? pick(fresh) : all.reduce((a, b) => R.lastIndexOf(key(a)) <= R.lastIndexOf(key(b)) ? a : b); // 使い切ったら一番前に使ったもの
+  G.tk.recent = [...R, key(s)].slice(-90);
   return s.replace(/\{(\w)\}/g, (_, c) => P(G, v[c])?.name ?? '');
 }
 function say(G, p, text) {
   const ch = chatChannel(G, p); if (!ch || !text || G.chat[ch].slice(-25).some(m => m.n === p.name && m.t === text)) return;
   G.chat[ch].push({ n: p.name, c: p.color, t: text }); G.chat[ch] = G.chat[ch].slice(-60);
-  G.tk.total++; G.tk.n[p.id] = (G.tk.n[p.id] || 0) + 1; G.tk.spoke[p.id] = 1;
+  const T = G.tk; T.total++; T.n[p.id] = (T.n[p.id] || 0) + 1; T.spoke[p.id] = 1;
+  if (ch === 'day') T.last = { by: p.id, at: T.now };
 }
-const later = (G, p, k, v, at) => { if (G.tk.q.length < 8) G.tk.q.push({ at, by: p.id, k, v }); };
+const later = (G, p, k, v, at) => { if (G.tk.q.length < 9) G.tk.q.push({ at, by: p.id, k, v }); };
+const soon = (a = 1800, b = 2200) => a + Math.random() * b; // 考えて打つ間
 const seers = G => [...new Set(G.tk.claims.filter(c => c.as === 'seer').map(c => c.by))];
+const accused = (G, by, on) => { G.tk.acc.push({ by, on, day: G.day }); G.tk.acc = G.tk.acc.slice(-60); };
 
-// そのCPUから見た一番怪しい人
-function suspect(G, p, cands) {
-  const S = seers(G), T = G.tk, my = G.divs[p.id] || [];
+// そのCPUから見た怪しさ。性格で重みが変わる
+function scores(G, p, cands) {
+  const S = seers(G), T = G.tk, my = G.divs[p.id] || [], me = per(p), rnd = s => (hash(p.id + G.round + s) % 1000) / 1000;
   const score = t => {
-    const q = P(G, t); let s = (hash(p.id + G.round + G.day + t) % 1000) / 500;
-    for (const c of T.claims) if (c.as === 'seer' && c.id === t && c.by !== p.id) s += (S.length > 1 ? 1 : 2.2) * (c.wolf ? 1 : -.6);
+    const q = P(G, t);
+    let s = (rnd(t) * 1.1 + rnd(G.day + t) * .9) * (1.5 - me.logic * .4); // 第一印象と、その日の気分
+    for (const c of T.claims) if (c.as === 'seer' && c.id === t && c.by !== p.id) s += (S.length > 1 ? 1 : 2.2) * (c.wolf ? 1 : -.6) * (.5 + me.logic * .5);
     for (const c of T.claims) if (c.by === p.id && c.id === t) s += c.wolf ? 9 : -9; // 自分の発表と矛盾しない
-    s += Math.max(-1.5, Math.min(1.8, (T.heat[t] || 0) * .6));
+    s += Math.max(-1.5, Math.min(1.8, (T.heat[t] || 0) * .6 * me.crowd));
+    s += Math.min(2, T.acc.filter(a => a.by === t && a.on === p.id).length * .5 * me.grudge);
+    if (T.acc.some(a => a.on === t && a.by !== p.id && T.bitten?.includes(a.by))) s += .7 * me.logic; // 襲われた人が疑っていた相手
     if (S.includes(t)) s += S.length > 1 ? .8 : -1.5;
     if (!isWolf(p.role) && T.claims.some(c => c.by === t && c.id === p.id && c.wolf)) s += 5;
     if (p.role === 'seer') { if (S.includes(t)) s += 4; for (const d of my) if (d.id === t) s += d.wolf ? 9 : -9; }
     if ((isWolf(p.role) || p.role === 'fanatic') && isWolf(q.role)) s -= 9;
     if (G.open[t]) s -= 6;
+    if (T.claims.some(c => c.by === t && c.wolf && G.open[c.id])) s += 5; // 村人と確定した人を人狼と言った
+    if (T.once['pal' + p.id] === t) s -= 1.6; // 信じると言った相手
     if ((p.role === 'mason' && q.role === 'mason') || (p.role === 'immoral' && isFox(q.role))) s -= 9;
     if (G.lovers.includes(p.id) && G.lovers.includes(t)) s -= 9;
     return s;
   };
-  return cands.filter(i => i !== p.id).map(i => [score(i), i]).sort((a, b) => b[0] - a[0])[0]?.[1];
+  return cands.filter(i => i !== p.id).map(i => [score(i), i]).sort((a, b) => b[0] - a[0]);
+}
+const suspect = (G, p, cands) => scores(G, p, cands)[0]?.[1];
+const rank = (G, p, x) => { const l = scores(G, p, alive(G).map(q => q.id)), i = l.findIndex(e => e[1] === x); return i < 0 ? 1 : i / Math.max(1, l.length - 1); }; // 0=一番怪しい 1=一番信用
+
+// 事実に基づく疑いの理由
+function reasons(G, p, x) {
+  const T = G.tk, out = [], bk = T.claims.find(c => c.as === 'seer' && c.id === x && c.wolf && c.by !== p.id), v = T.votes?.[x];
+  if (bk) out.push(['rBlack', { x, y: bk.by }]);
+  if (v && v !== p.id && v !== x) out.push(['rVote', { x, y: v }]);
+  const d = T.acc.find(a => a.on === x && a.by !== p.id && T.bitten?.includes(a.by)); if (d) out.push(['rDead', { x, y: d.by }]);
+  if (T.acc.some(a => a.by === x && a.on === p.id)) out.push(['rMe', { x }]);
+  return out.filter(([k, w]) => !T.once[k + w.x + (k === 'rBlack' || k === 'rMe' ? p.id : '')]);
+}
+// 疑う → 言い返す → 理由 → 誰かが乗る
+function accuse(G, p, x, now) {
+  const T = G.tk, q = P(G, x), rs = reasons(G, p, x), me = per(p);
+  const [k, v] = rs.length && Math.random() < .35 + me.logic * .35 ? (rs.find(r => r[0] === 'rBlack') || pick(rs)) : ['sus', { x }];
+  T.once[k + x + (k === 'rBlack' || k === 'rMe' ? p.id : '')] = 1; T.why[p.id] = { k, v };
+  accused(G, p.id, x); T.heat[x] = (T.heat[x] || 0) + .4;
+  say(G, p, line(G, p, k, v));
+  let at = now + soon();
+  if (k === 'sus' && Math.random() < .18) { later(G, p, 'tail', {}, now + 1500); at += 1500; }
+  if (q.bot && (T.once['a' + x] || 0) < 2) {
+    T.once['a' + x] = (T.once['a' + x] || 0) + 1;
+    if (k === 'rVote') later(G, q, 'why', { y: v.y }, at);
+    else if (k === 'rBlack') later(G, q, 'denyBlack', { y: v.y }, at);
+    else if (Math.random() < per(q).bite) { later(G, q, 'counter', { y: p.id }, at); accused(G, q.id, p.id); if (Math.random() < .5) later(G, p, 'whySus', {}, at += soon()); }
+    else later(G, q, 'deny', {}, at);
+    at += soon();
+  }
+  const o = shuffle(alive(G).filter(b => b.bot && b !== p && b !== q))[0];
+  if (o && Math.random() < .5) opinion(G, o, x, at);
+}
+function opinion(G, o, x, at) {
+  const r = rank(G, o, x); if (r > .35 && r < .6 && per(o).crowd < 1.5) return;
+  const yes = r <= .45 || (per(o).crowd > 1.5 && r < .85);
+  if (yes) accused(G, o.id, x);
+  later(G, o, yes ? 'agree' : 'disagree', { x }, at);
 }
 
 // 人の発言を聞く
 function hear(G, p, text, now) {
-  if (G.set.cpuTalk === false || p.bot || chatChannel(G, p) !== 'day') return;
-  const T = G.tk; T.spoke[p.id] = 1;
-  if (!['day', 'vote'].includes(G.phase)) return;
-  const named = alive(G).filter(q => q !== p && text.includes(q.name));
-  const good = /(じゃない|ではない|でない|違う|白|信じ|村人)/.test(text), bad = /(怪しい|あやしい|人狼|黒|疑|吊|処刑|嘘|偽|投票)/.test(text);
-  for (const q of named) if (good || bad) T.heat[q.id] = (T.heat[q.id] || 0) + (good ? -1 : 1);
-  if (/占い師?\s*(です|だよ|だ(?!れ)|CO|ＣＯ|co)|(CO|ＣＯ|co)\s*占い/.test(text) && !seers(G).includes(p.id)) T.claims.push({ by: p.id, as: 'seer' });
-  if (seers(G).includes(p.id) && named.length === 1 && /(人狼|黒|白)/.test(text)) T.claims.push({ by: p.id, as: 'seer', id: named[0].id, wolf: !good });
-  const ask = /(誰|だれ|どう思|意見)/.test(text), role = /(役職|何者|正体|CO|ＣＯ|占い師\s*(は|いる|いま|？|\?))/.test(text);
-  let to = named.filter(q => q.bot).slice(0, 2);
-  if (!to.length && (ask || /[?？]$/.test(text.trim()))) to = shuffle(alive(G).filter(q => q.bot)).slice(0, 1);
-  to.forEach((b, i) => {
-    const at = now + 1800 + i * 2200 + Math.random() * 1500, hit = named.includes(b);
-    if (ask) { const x = suspect(G, b, alive(G).map(q => q.id)); if (x) return later(G, b, 'sus', { x }, at); }
-    if (hit && role) { T.plan[b.id] === undefined && plan(G, b); return T.plan[b.id] && !T.told[b.id] ? (T.plan[b.id].day = G.day, T.at = Math.min(T.at, at)) : T.told[b.id] ? later(G, b, T.plan[b.id].as === 'seer' ? 'coSeer' : 'coMed', {}, at) : later(G, b, 'role', {}, at); }
-    if (hit && bad && !good) return later(G, b, 'deny', {}, at);
-    if (hit && /(おはよ|こんにち|よろしく|やあ)/.test(text)) return later(G, b, 'hi', {}, at);
-    later(G, b, 'yes', {}, at);
-  });
+  if (G.set.cpuTalk === false || p.bot) return;
+  const T = G.tk, ch = chatChannel(G, p), al = alive(G); T.now = now;
+  if (ch === 'wolf') {
+    const t = al.find(q => !isWolf(q.role) && text.includes(q.name)), b = pick(al.filter(q => q.bot && isWolf(q.role)));
+    if (t && b) later(G, b, 'okWolf', { x: t.id }, now + soon(1200, 1200));
+    return;
+  }
+  if (ch === 'dead') { const b = pick(G.players.filter(q => q.bot && !q.alive)); if (b && Math.random() < .6) later(G, b, 'deadTalk', {}, now + soon()); return; }
+  if (ch !== 'day') return;
+  T.spoke[p.id] = 1;
+  if (!['day', 'vote'].includes(G.phase)) {
+    const b = pick(G.players.filter(q => q.bot && chatChannel(G, q) === 'day'));
+    if (b && G.phase === 'lobby' && /(よろしく|おはよ|こんにち|こんばん|やあ)/.test(text) && T.q.length < 1) later(G, b, 'hi', {}, now + soon(1000, 1000));
+    return;
+  }
+  T.at = Math.max(T.at, now + 5000); // 人が話しているときは割りこまない
+  const named = al.filter(q => q !== p && text.includes(q.name)), bots = al.filter(q => q.bot);
+  const good = /(じゃない|ではない|でない|違う|ちがう|白|信じ|村人)/.test(text), bad = /(怪しい|あやしい|人狼|黒|疑|吊|処刑|嘘|うそ|ウソ|偽|投票|入れ)/.test(text);
+  const q = /[?？]\s*$/.test(text), why = /(なんで|何で|なぜ|どうして|理由|根拠)/.test(text), ask = /(誰|だれ|どう思|意見)/.test(text), role = /(役職|何者|正体|CO|ＣＯ|占い師\s*(は|いる|いま|？|\?))/.test(text);
+  const prev = T.last && now - T.last.at < 15000 && P(G, T.last.by); // 直前に話した人への返事とみなす
+  const talkTo = prev?.bot && prev.alive ? prev : null, at = now + soon();
+  // 占い師としての発言
+  if (/占い師?\s*(です|だよ|だ(?!れ)|CO|ＣＯ|co)|(CO|ＣＯ|co)\s*占い/.test(text) && !seers(G).includes(p.id)) {
+    T.claims.push({ by: p.id, as: 'seer' }); const b = pick(bots); if (b && !named.length) later(G, b, 'coHear', { x: p.id }, at);
+  }
+  if (seers(G).includes(p.id) && named.length === 1 && /(人狼|黒|白)/.test(text) && !q) {
+    const x = named[0]; T.claims.push({ by: p.id, as: 'seer', id: x.id, wolf: !good });
+    if (!good) { if (x.bot) later(G, x, 'denyBlack', { y: p.id }, at); const b = pick(bots.filter(b => b !== x)); if (b) opinion(G, b, x.id, at + soon()); }
+    return;
+  }
+  for (const x of named) if (good || bad) { T.heat[x.id] = (T.heat[x.id] || 0) + (good ? -1 : 1); if (bad && !good && !q) accused(G, p.id, x.id); }
+  // 名前を呼ばれたCPU
+  const called = named.filter(x => x.bot).slice(0, 2);
+  const explain = (b, t) => { const w = T.why[b.id]; if (w && Object.values(w.v).every(i => P(G, i)?.alive || w.k === 'rDead') && w.k !== 'sus') later(G, b, w.k, w.v, t); else later(G, b, 'whySus', {}, t); };
+  const tellSus = (b, t) => { const x = suspect(G, b, al.map(i => i.id)); if (x) { T.why[b.id] = { k: 'sus', v: { x } }; accused(G, b.id, x); later(G, b, 'sus', { x }, t); } };
+  if (called.length) {
+    called.forEach((b, i) => {
+      const t = at + i * 2400;
+      if (why) return explain(b, t);
+      if (ask) return tellSus(b, t);
+      if (role) {
+        if (T.plan[b.id] === undefined) plan(G, b);
+        const pl = T.plan[b.id];
+        if (pl && !T.told[b.id]) { pl.day = G.day; T.at = Math.min(T.at, t); if (pl.as === 'medium' && !(G.meds[b.id] || []).length) later(G, b, 'role', {}, t); return; }
+        return later(G, b, T.told[b.id] ? (pl.as === 'seer' ? 'coSeer' : 'coMed') : 'role', {}, t);
+      }
+      if (bad && !good) {
+        const bite = Math.random() < per(b).bite; if (bite) accused(G, b.id, p.id);
+        return later(G, b, bite ? 'counter' : 'deny', bite ? { y: p.id } : {}, t);
+      }
+      if (/(ありがと|サンキュ|ごめん)/.test(text)) return later(G, b, 'thanks', {}, t);
+      if (/(おはよ|こんにち|よろしく|やあ)/.test(text)) return later(G, b, 'hi', {}, t);
+      if (good) return later(G, b, 'thanks', {}, t);
+      later(G, b, 'yes', {}, t);
+    });
+    if (bad && !good && !q && !why) { const o = pick(bots.filter(b => !called.includes(b))); if (o && Math.random() < .65) opinion(G, o, called[0].id, at + called.length * 2400 + 800); }
+    return;
+  }
+  if (named.length && bad && !q) { const o = pick(bots); if (o) opinion(G, o, named[0].id, at); return; } // 人が人を疑った
+  const b = talkTo || pick(bots); if (!b) return;
+  if (why) return explain(b, at);
+  if (ask) { tellSus(b, at); const c = pick(bots.filter(x => x !== b)); if (c && Math.random() < .5) tellSus(c, at + soon()); return; }
+  if (/(違う|ちがう|人狼じゃない|信じて|村人(だよ|です|だ))/.test(text)) { // 自分の弁解
+    T.heat[p.id] = (T.heat[p.id] || 0) - .5; return later(G, b, rank(G, b, p.id) < .4 ? 'doubt' : 'believe', {}, at);
+  }
+  if (/(笑|www|ｗｗ|草|あは)/.test(text)) return void (Math.random() < .6 && later(G, b, 'laugh', {}, at));
+  if (/(ありがと|サンキュ)/.test(text)) return later(G, b, 'thanks', {}, at);
+  if (/(おはよ|こんにち|よろしく|やあ)/.test(text)) return later(G, b, 'hi', {}, at);
+  if (q || talkTo && Math.random() < .5) later(G, b, 'yes', {}, at);
 }
 // 名乗り出るかどうかの予定
 function plan(G, p) {
-  const r = Math.random(), real = p.role === 'seer', as = real ? 'seer' : p.role === 'medium' ? 'medium' : ['madman', 'fanatic'].includes(p.role) && r < .55 ? 'seer' : isWolf(p.role) && r < .15 ? 'seer' : null;
-  G.tk.plan[p.id] = as && { as, day: as === 'medium' ? 2 : Math.random() < .55 ? 1 : 2, fake: !real && as !== p.role };
+  const bl = per(p).bluff, r = Math.random() / bl, real = p.role === 'seer', as = real ? 'seer' : p.role === 'medium' ? 'medium' : ['madman', 'fanatic'].includes(p.role) && r < .55 ? 'seer' : isWolf(p.role) && r < .15 ? 'seer' : null;
+  G.tk.plan[p.id] = as && { as, day: as === 'medium' ? 2 : Math.random() < Math.min(.8, .35 + per(p).talk * .2) ? 1 : 2, fake: !real && as !== p.role };
 }
 // 結果の発表。発言したら true
 function report(G, p) {
@@ -799,7 +957,7 @@ function report(G, p) {
     pl.last = G.day;
     if (G.day > 1 || G.set.first === 'white') {
       const past = (G.fake[p.id] ||= []), c = alive(G).filter(q => q !== p && !past.some(d => d.id === q.id));
-      const wolf = G.day > 1 && Math.random() < .4, t = pick(wolf && (isWolf(p.role) || p.role === 'fanatic') ? c.filter(q => !isWolf(q.role)) : c);
+      const wolf = G.day > 1 && Math.random() < .4, t = pick(wolf && (isWolf(p.role) || p.role === 'fanatic') ? c.filter(q => !isWolf(q.role) && !G.open[q.id]) : wolf ? c.filter(q => !G.open[q.id]) : c);
       if (t) past.push({ id: t.id, wolf });
     }
   }
@@ -813,55 +971,73 @@ function report(G, p) {
   const body = res.slice(-3).map(d => line(G, p, as === 'medium' ? (d.wolf ? 'mblack' : 'mwhite') : d.wolf ? 'black' : 'white', { x: d.id }));
   say(G, p, [...(told ? [] : [line(G, p, as === 'medium' ? 'coMed' : 'coSeer')]), ...body].join('。').replace(/([！？])。/g, '$1'));
   for (const d of res) { const q = P(G, d.id); if (d.wolf && as === 'seer' && q.bot && q.alive) later(G, q, 'denyBlack', { y: p.id }, T.now + 2500 + Math.random() * 2000); }
+  if (!told && as === 'seer') { const b = pick(alive(G).filter(q => q.bot && q !== p && !seers(G).includes(q.id))); if (b && Math.random() < .5) later(G, b, 'coHear', { x: p.id }, T.now + 5000 + Math.random() * 2500); }
   return true;
 }
 function chatter(G, now) {
   if (G.set.cpuTalk === false) return;
   const T = G.tk, st = G.phase + G.day + (G.run ? 'r' : ''); T.now = now;
+  const b = alive(G).filter(p => p.bot), canVote = !(G.set.noFirst && G.day === 1);
   if (T.stage !== st) {
     T.stage = st; T.q = []; T.n = {}; T.at = now + 2000 + Math.random() * 1500;
-    if (G.phase === 'day') { T.heat = {}; T.spoke = {}; T.intro = false; T.once = {}; T.day0 = T.total; }
-    const b = shuffle(alive(G).filter(p => p.bot));
-    if (G.phase === 'over') shuffle(G.players.filter(p => p.bot)).slice(0, 3).forEach((p, i) => later(G, p, 'gg', {}, now + 1500 + i * 1600));
-    if (G.phase === 'vote' && G.run) b.filter(p => G.run.includes(p.id)).slice(0, 2).forEach((p, i) => later(G, p, 'plead', {}, now + 800 + i * 1500));
+    const sb = shuffle(b);
+    if (G.phase === 'day') {
+      T.heat = {}; T.spoke = {}; T.intro = 0; T.once = {}; T.day0 = T.total;
+      T.bitten = [...(T.bitten || []), ...(G.morning?.dead || [])];
+    }
+    if (G.phase === 'over') shuffle(G.players.filter(p => p.bot)).slice(0, 4).forEach((p, i) => later(G, p, 'gg', {}, now + 1500 + i * 1700));
+    if (G.phase === 'vote') {
+      if (G.run) sb.filter(p => G.run.includes(p.id)).slice(0, 2).forEach((p, i) => later(G, p, 'plead', {}, now + 800 + i * 1800));
+      else if (sb[0] && Math.random() < .6) later(G, sb[0], 'voteTalk', {}, now + 1500);
+    }
+    if (G.phase === 'exec') {
+      if (G.pardon) { const p = sb.find(p => p.id !== G.pardon); if (p) later(G, p, 'pardon', {}, now + 1800); }
+      else if (G.lastExec) sb.slice(0, 2).forEach((p, i) => { if (!i || Math.random() < .4) later(G, p, 'execed', { x: G.lastExec.id }, now + 2200 + i * 2300); });
+    }
     if (G.phase === 'night') {
-      const w = b.filter(p => isWolf(p.role))[0], hum = alive(G).some(p => isWolf(p.role) && !p.bot);
-      if (w && G.sickDay !== G.day && hum) later(G, w, 'hunt', { x: prey(G, w) }, now + 2000);
+      const w = sb.filter(p => isWolf(p.role))[0], hum = alive(G).some(p => isWolf(p.role) && !p.bot);
+      if (w && G.sickDay !== G.day && hum) { const x = prey(G, w); later(G, w, seers(G).includes(x) ? 'huntSeer' : 'hunt', { x }, now + 2000); }
     }
     if (['day', 'night', 'exec'].includes(G.phase)) for (const p of G.players.filter(p => p.bot && !p.alive && !T.told['d' + p.id])) { T.told['d' + p.id] = 1; if (Math.random() < .6) later(G, p, 'dead', {}, now + 2500 + Math.random() * 4000); }
   }
-  if (G.phase === 'lobby') { const p = G.players.find(p => p.bot && !T.told['h' + p.id]); if (p && now >= T.at) { T.told['h' + p.id] = 1; T.at = now + 1500; if (T.total < 6) say(G, p, line(G, p, 'hello')); } return; }
-  const i = T.q.findIndex(q => q.at <= now);
-  if (i >= 0) { const [q] = T.q.splice(i, 1), p = P(G, q.by); if (p && Object.values(q.v).every(x => P(G, x))) { say(G, p, line(G, p, q.k, q.v)); T.at = Math.max(T.at, now + 3000); } return; }
-  if (G.phase !== 'day' || now < T.at) return;
-  const b = alive(G).filter(p => p.bot); if (!b.length) return;
+  if (G.phase === 'lobby') { const p = G.players.find(p => p.bot && !T.told['h' + p.id]); if (p && now >= T.at) { T.told['h' + p.id] = 1; T.at = now + 1500; if (T.total < 8) say(G, p, line(G, p, 'hello')); return; } }
+  const i = T.q.findIndex(q => q.at <= now && now >= (T.gap || 0));
+  if (i >= 0) {
+    const [q] = T.q.splice(i, 1), p = P(G, q.by);
+    if (p && Object.values(q.v).every(x => P(G, x))) { const s = line(G, p, q.k, q.v); say(G, p, s); T.gap = now + 900 + s.length * 45; T.at = Math.max(T.at, now + 3000 + s.length * 60); }
+    return;
+  }
+  if (G.phase !== 'day' || now < T.at || !b.length) return;
   for (const p of b) if (T.plan[p.id] === undefined) plan(G, p);
-  T.at = now + 4500 + Math.random() * 5500;
-  const lv = (G.day === 1 ? 1 : 0), least = Math.min(...b.map(p => T.n[p.id] || 0)), p = pick(b.filter(p => (T.n[p.id] || 0) === least));
-  if (!T.intro) {
-    T.intro = true; const dead = G.morning?.dead || [];
-    return say(G, p, lv ? line(G, p, 'first') : dead.length ? line(G, p, 'died', { x: dead[0] }) : line(G, p, 'nodead'));
+  T.at = now + 4500 + Math.random() * 4500;
+  // 口数の多い性格ほどよく話す
+  const w = b.map(p => per(p).talk / (1 + (T.n[p.id] || 0) * 1.3) * (T.last?.by === p.id ? .15 : 1)); let r = Math.random() * w.reduce((a, c) => a + c, 0);
+  const p = b[Math.max(0, w.findIndex(c => (r -= c) <= 0))], put = (k, v) => say(G, p, line(G, p, k, v));
+  // 朝のひとこと
+  if (T.intro < 2) {
+    const dead = G.morning?.dead || [], step = T.intro++, known = T.shown;
+    if (!step) return put(G.day === 1 ? 'first' : dead.length ? 'died' : 'nodead', dead.length ? { x: dead[0] } : {});
+    const s = dead.find(i => seers(G).includes(i)); if (s && b.length > 1) return put('diedSeer', { x: s });
+    if (known) { T.shown = null; if (G.set.reveal && P(G, known)?.role) return put(isWolf(P(G, known).role) ? 'hit' : 'regret', { x: known }); }
   }
   for (const s of shuffle(b)) if (report(G, s)) return;
-  if (T.total - T.day0 >= Math.min(b.length * 2 + 2, 16)) return;
-  const S = seers(G).filter(i => P(G, i).alive), ids = alive(G).map(q => q.id), x = suspect(G, p, ids), r = Math.random();
-  if (S.length > 1 && !S.includes(p.id) && !T.once.two && (T.once.two = r < .4)) return say(G, p, line(G, p, 'two', { x: S[0], y: S[1] }));
-  if (!seers(G).length && G.day > 1 && !T.once.no && (T.once.no = r < .3)) return say(G, p, line(G, p, 'noseer'));
-  if (G.morning?.bread && r > .93) return say(G, p, line(G, p, 'bread'));
-  if (r > .82) return say(G, p, line(G, p, 'idle'));
-  const mute = alive(G).filter(q => !q.bot && !T.spoke[q.id]);
-  if (mute.length && !T.once.mute && (T.once.mute = r > .6)) return say(G, p, line(G, p, 'quiet', { x: pick(mute).id }));
-  if (!x) return;
-  const bk = T.claims.find(c => c.as === 'seer' && c.id === x && c.wolf && c.by !== p.id), v = T.votes?.[x];
-  if (bk && !T.once['b' + p.id] && (T.once['b' + p.id] = true)) return say(G, p, line(G, p, 'susBlack', { x, y: bk.by }));
-  const q = P(G, x);
-  if (v && v !== p.id && !T.once['v' + x] && Math.random() < .5) {
-    T.once['v' + x] = true;
-    if (q.bot) later(G, q, 'why', { y: v }, now + 2500 + Math.random() * 1500);
-    return say(G, p, line(G, p, 'susVote', { x, y: v }));
+  const left = G.deadline - now;
+  if (canVote && left < 28000 && left > 5000 && !T.once.hurry) {
+    T.once.hurry = 1; put('hurry');
+    return shuffle(b.filter(q => q !== p)).slice(0, 2).forEach((q, i) => { const x = suspect(G, q, alive(G).map(a => a.id)); if (x) later(G, q, 'decide', { x }, now + 2500 + i * 3000); });
   }
-  if (q.bot && !T.once['d' + x] && Math.random() < .5) { T.once['d' + x] = true; later(G, q, 'deny', {}, now + 2500 + Math.random() * 1500); }
-  say(G, p, line(G, p, 'sus', { x }));
+  if (T.total - T.day0 >= Math.min(b.length * 4 + 4, 32)) return;
+  const S = seers(G).filter(i => P(G, i).alive), hum = alive(G).filter(q => !q.bot), once = (k, pr) => !T.once[k] && Math.random() < pr && (T.once[k] = 1);
+  if (S.length > 1 && !S.includes(p.id) && once('two', .4)) return put('two', { x: S[0], y: S[1] });
+  if (S.length === 1 && S[0] !== p.id && p.role !== 'seer' && !T.claims.some(c => c.by === S[0] && c.id === p.id && c.wolf) && !T.claims.some(c => c.by === S[0] && c.wolf && G.open[c.id]) && rank(G, p, S[0]) > .4 && once('trust' + p.id, .25)) { T.once['pal' + p.id] = S[0]; return put('trust', { x: S[0] }); }
+  if (!seers(G).length && G.day > 1 && once('noseer', .3)) return put('noseer');
+  if (G.morning?.bread && once('bread', .12)) return put('bread');
+  const mute = hum.filter(q => !T.spoke[q.id]);
+  if (mute.length && left < G.set.talk * 1000 * .7 && once('mute', .4)) return put('quiet', { x: pick(mute).id });
+  const asked = hum.filter(q => !T.once['ask' + q.id]);
+  if (asked.length && Math.random() < .16) { const q = pick(asked); T.once['ask' + q.id] = 1; return put('ask', { x: q.id }); }
+  if (Math.random() < (G.day === 1 ? .34 : .14)) return put('idle');
+  const x = suspect(G, p, alive(G).map(q => q.id)); if (x) accuse(G, p, x, now);
 }
 // 人狼CPUの獲物。名乗り出た占い師を狙いやすい
 function prey(G, w) {
@@ -1097,7 +1273,7 @@ async function enterRoom(code, name, create) {
     const saved = store.get('host:' + code);
     R.keys = {}; R.sent = {};
     R.G = saved?.G || newGame(code, me.id);
-    { const base = newGame(code, me.id); R.G = { ...base, ...R.G, set: { ...base.set, ...R.G.set } };
+    { const base = newGame(code, me.id); R.G = { ...base, ...R.G, tk: { ...base.tk, ...R.G.tk }, set: { ...base.set, ...R.G.set } };
       for (const x in R.G.set.roles) if (!ROLES[x]) delete R.G.set.roles[x]; // なくなった役職を外す
       if (R.G.players.some(p => p.role && !ROLES[p.role])) toLobby(R.G); } R.pubs = saved?.pubs || {}; R.acks = saved?.acks || {};
     R.c.subscribe(['up', 'q', 'w/+']);
@@ -1276,7 +1452,7 @@ function render() {
     const can = picking && q.targets.includes(p.id), peek = flipped || !me?.alive, role = p.role || (p.id === R.me.id || !peek ? null : q.mates?.[p.id]);
     const n = g.tally?.count?.[p.id], pk = q.picks ? Object.values(q.picks).filter(x => x === p.id).length : 0;
     const badge = ['exec'].includes(g.phase) && n ? `${n}票` : pk ? '狙' : p.ok && g.phase !== 'exec' ? '済' : '';
-    const small = R.kick === p.id ? '外す？' : role ? ROLES[role].n : peek && q.lover === p.id ? '恋人' : p.spec ? '観戦' : lobby && p.id === g.hostId ? '部屋主' : g.phase === 'over' && g.lovers?.includes(p.id) ? '恋人' : '';
+    const small = R.kick === p.id ? '外す？' : role ? ROLES[role].n : peek && q.lover === p.id ? '恋人' : p.spec ? '観戦' : lobby && p.id === g.hostId ? '部屋主' : lobby && p.per ? p.per : g.phase === 'over' && g.lovers?.includes(p.id) ? '恋人' : '';
     const kick = lobby && host && p.id !== g.hostId;
     return `<button class="h${p.alive ? '' : ' dead'}${p.online ? '' : ' off'}${can ? ' can' : ''}${sel.includes(p.id) ? ' sel' : ''}" data-a="${can ? 'sel' : kick ? 'kick' : ''}" data-v="${esc(p.id)}" ${can || kick ? '' : 'disabled'} ${can ? `aria-pressed="${sel.includes(p.id)}"` : ''}>${house(p.color, p.alive, dark, p.id === R.me.id)}<b>${esc(p.name)}</b>${small ? `<small>${small}</small>` : ''}${badge ? `<i>${badge}</i>` : ''}${kick ? '<u aria-label="外す">×</u>' : ''}</button>`;
   }).join(''));
@@ -1455,7 +1631,7 @@ function settings(g, host) {
   return `<div class="box"><h2>役職</h2><div class="seg">${seg}</div>${teams}</div><div class="box"><h2>ルール</h2>${pickr('talk', '議論', sec([60, 120, 180, 300, 420, 600]))}${pickr('vote', '投票', sec([30, 60, 90, 120]))}${pickr('night', '夜', sec([30, 60, 90, 120]))}${pickr('tie', '同票', [['run', '決選投票'], ['random', 'ランダム'], ['none', '処刑なし']])}${pickr('first', '初日の占い', [['white', 'おまかせ1人'], ['none', 'なし']])}${sw('noFirst', '初日の処刑なし')}${sw('reguard', '騎士の連続護衛')}${sw('reveal', '死亡時に役職を公開')}${sw('grave', '墓場で全役職を公開')}${sw('cpuTalk', 'CPUの会話')}</div>`;
 }
 
-const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${dev ? location.search : '?v=11'}#${R.code}`;
+const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${dev ? location.search : '?v=12'}#${R.code}`;
 function invite() {
   const el = $('qr'); if (!el || el.firstChild) return;
   try { const q = qrcode(0, 'M'); q.addData(roomUrl()); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); } catch {}
