@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>人狼の村</title>
+<title>ウソつき村の夜</title>
 <meta name="description" content="URLを開くだけで遊べるオンライン人狼">
-<meta property="og:title" content="人狼の村">
+<meta property="og:title" content="ウソつき村の夜">
 <meta property="og:description" content="タップしてルームに入る">
 <meta name="theme-color" content="#12262b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312262b'/%3E%3Cpath d='M6 5l7 6h6l7-6v13l-10 10L6 18z' fill='%23f1e6cc'/%3E%3Cpath d='M10 15l4 2-4 1zM22 15l-4 2 4 1z' fill='%23d5402b'/%3E%3C/svg%3E">
@@ -42,7 +42,7 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
 #home{min-height:100dvh;display:grid;grid-template-rows:1fr auto;background:var(--sky)}
 .poster{position:relative;min-height:46dvh;overflow:hidden}
 .poster svg{position:absolute;inset:0;width:100%;height:100%}
-.poster h1{position:absolute;left:max(20px,calc(50% - 220px));top:calc(26px + env(safe-area-inset-top));font-size:clamp(44px,13vw,64px);writing-mode:vertical-rl;letter-spacing:.04em}
+.poster h1{position:absolute;left:max(20px,calc(50% - 220px));top:calc(26px + env(safe-area-inset-top));font-size:clamp(36px,10vw,54px);writing-mode:vertical-rl;letter-spacing:.04em}
 #home form{background:var(--ground);padding:8px 20px calc(28px + env(safe-area-inset-bottom));display:grid;gap:12px}
 #home form>*{width:100%;max-width:440px;margin-inline:auto}
 .row{display:flex;gap:10px;align-items:center}
@@ -120,7 +120,7 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
       <g id="town"></g>
       <path d="M0 392Q100 372 200 388T400 384V420H0Z" fill="#0b181b"/>
     </svg>
-    <h1>人狼の村</h1>
+    <h1>ウソつき村<br>の夜</h1>
   </div>
   <form id="enter" autocomplete="off">
     <input id="name" maxlength="10" placeholder="名前" aria-label="名前" required>
@@ -171,49 +171,37 @@ const ROLES = {
   nekomata: { n: '猫又', t: 'v', d: '死ぬとき1人を道連れにする', max: 2 },
   mayor: { n: '村長', t: 'v', d: '投票が2票になる', max: 1 },
   baker: { n: 'パン屋', t: 'v', d: '生きている間、毎朝パンが届く', max: 1 },
-  sage: { n: '賢者', t: 'v', d: '夜、1人の役職名を見抜く', max: 1 },
-  apprentice: { n: '見習い占い師', t: 'v', d: '占い師が死ぬと後を継ぐ', max: 1 },
-  detective: { n: '探偵', t: 'v', d: '夜、2人が同じ陣営か調べる', max: 1 },
-  wildchild: { n: '野生児', t: 'v', d: '夜、残りの人狼の数がわかる', max: 1 },
-  doctor: { n: '医者', t: 'v', d: '夜、自分か誰かを守る', max: 1 },
-  samurai: { n: '侍', t: 'v', d: '守った人が襲われたら人狼と相打ち', max: 1 },
-  assassin: { n: '暗殺者', t: 'v', d: '一度だけ、夜に1人を消せる', max: 1 },
-  elder: { n: '長老', t: 'v', d: '襲撃に一度だけ耐える', max: 1 },
-  tough: { n: 'タフガイ', t: 'v', d: '襲われても次の夜まで生きる', max: 1 },
-  prince: { n: 'プリンス', t: 'v', d: '処刑を一度だけ免れる', max: 1 },
-  sick: { n: '病人', t: 'v', d: '襲われると人狼が次の夜休む', max: 1 },
-  twin: { n: '双子', t: 'v', d: '互いがわかり、死ぬときも一緒', max: 2 },
-  saint: { n: '聖痕者', t: 'v', d: '本物の村人だと全員に見える', max: 1 },
-  lycan: { n: '狼憑き', t: 'v', d: '村人だが占われると人狼と出る', max: 1 },
-  cursed: { n: '呪われた者', t: 'v', d: '襲われると人狼になる', max: 1 },
+  sage: { n: '賢者', t: 'v', d: '夜、のぞいた相手の役職がまるごとわかる', max: 1 },
+  apprentice: { n: '見習い占い師', t: 'v', d: '師匠の占い師が倒れたら出番', max: 1 },
+  detective: { n: '探偵', t: 'v', d: '夜、2人が仲間同士か推理する', max: 1 },
+  doctor: { n: '医者', t: 'v', d: '夜、だれかを看病して守る。自分でもいい', max: 1 },
+  samurai: { n: '侍', t: 'v', d: '夜、1人の用心棒になる。人狼が来たら相打ち', max: 1 },
+  assassin: { n: '暗殺者', t: 'v', d: '一度きり、夜の闇で1人を仕留める', max: 1 },
+  elder: { n: '長老', t: 'v', d: 'しぶとい。最初の襲撃では倒れない', max: 1 },
+  tough: { n: 'タフガイ', t: 'v', d: '襲われてもすぐには倒れず、翌晩に力尽きる', max: 1 },
+  prince: { n: 'プリンス', t: 'v', d: '処刑台に上がると正体を明かし、一度だけ助かる', max: 1 },
+  sick: { n: '病人', t: 'v', d: '食べた人狼はおなかを壊し、翌晩動けない', max: 1 },
+  twin: { n: '双子', t: 'v', d: '相方がだれか知っている。倒れるのも同時', max: 2 },
+  saint: { n: '聖痕者', t: 'v', d: '村人であることが最初から全員に知られている', max: 1 },
+  lycan: { n: '狼憑き', t: 'v', d: 'ただの村人なのに、占いでは人狼に見える', max: 1 },
+  cursed: { n: '呪われた者', t: 'v', d: 'かまれたら倒れずに人狼へ変わる', max: 1 },
   wolf: { n: '人狼', t: 'w', d: '夜、1人を襲う', max: 6 },
   bigwolf: { n: '大狼', t: 'w', d: '占われても人狼と出ない人狼', max: 2 },
-  cursedwolf: { n: '呪狼', t: 'w', d: '占ってきた相手を呪い殺す人狼', max: 1 },
-  wisewolf: { n: '智狼', t: 'w', d: '襲った人の役職がわかる人狼', max: 1 },
-  twohead: { n: '双頭の狼', t: 'w', d: '2人分に数えられる人狼', max: 1 },
+  cursedwolf: { n: '呪狼', t: 'w', d: '自分を占った者に呪いを返す人狼', max: 1 },
   madman: { n: '狂人', t: 'w', d: '人狼が勝てば勝ち', max: 3 },
   fanatic: { n: '狂信者', t: 'w', d: '人狼を知っている狂人', max: 2 },
-  whisper: { n: '囁き狂人', t: 'w', d: '人狼と会話できる狂人', max: 1 },
-  blackcat: { n: '黒猫', t: 'w', d: '処刑されると人狼以外を道連れにする', max: 1 },
-  parasite: { n: '寄生者', t: 'w', d: '人狼の味方。襲われても死なない', max: 1 },
+  whisper: { n: '囁き狂人', t: 'w', d: '夜、人狼たちの相談に加われる狂人', max: 1 },
   fox: { n: '妖狐', t: 'f', d: '最後まで生き残れば勝ち。占われると死ぬ', max: 2 },
-  cursefox: { n: '呪狐', t: 'f', d: '占ってきた相手を呪い殺す妖狐', max: 1 },
-  kyubi: { n: '九尾', t: 'f', d: '占いに一度だけ耐える妖狐', max: 1 },
   immoral: { n: '背徳者', t: 'f', d: '妖狐を知っている。妖狐が勝てば勝ち', max: 2 },
   jester: { n: 'てるてる', t: 's', d: '処刑されたら勝ち', max: 1 },
   cupid: { n: 'キューピッド', t: 's', d: '恋人を2人選ぶ。恋人が生き残れば勝ち', max: 1 },
-  suitor: { n: '求愛者', t: 's', d: '1人を選んで恋人になる', max: 1 },
-  cult: { n: 'カルトリーダー', t: 's', d: '夜、1人を信者にする。生存者全員が信者なら勝ち', max: 1 },
-  stalker: { n: 'ストーカー', t: 's', d: '選んだ相手が勝てば勝ち', max: 1 },
-  duelist: { n: '決闘者', t: 's', d: '宿敵が死に、自分が生き残れば勝ち', max: 1 },
-  bat: { n: 'こうもり', t: 's', d: '最後に生きていれば勝ち', max: 1 },
-  tanner: { n: '皮なめし職人', t: 's', d: '最後に死んでいれば勝ち', max: 1 },
-  neet: { n: 'ニート', t: 's', d: 'どの陣営が勝っても勝ち', max: 1 },
+  suitor: { n: '求愛者', t: 's', d: '最初にひと目ぼれした相手と恋人になる', max: 1 },
+  bat: { n: 'こうもり', t: 's', d: 'だれの味方でもない。生き延びたら勝ち', max: 1 },
+  tanner: { n: '皮なめし職人', t: 's', d: 'だれの味方でもない。命を落としていたら勝ち', max: 1 },
 };
 const MAXP = 20, MINP = 4;
-const WOLVES = ['wolf', 'bigwolf', 'cursedwolf', 'wisewolf', 'twohead'], FOXES = ['fox', 'cursefox', 'kyubi'];
+const WOLVES = ['wolf', 'bigwolf', 'cursedwolf'], FOXES = ['fox'];
 const isWolf = r => WOLVES.includes(r), isFox = r => FOXES.includes(r), pack = r => isWolf(r) || r === 'whisper';
-const weight = r => r === 'twohead' ? 2 : 1;
 const wolfN = n => n < 7 ? 1 : n < 12 ? 2 : n < 17 ? 3 : 4;
 // 毎回ちがう配役
 function chaos(n) {
@@ -221,7 +209,7 @@ function chaos(n) {
   for (let i = 0; i < 80; i++) {
     const c = {}, add = (r, k = 1) => { c[r] = (c[r] || 0) + k; left -= k; };
     let left = n, w = wolfN(n);
-    for (const r of any(isWolf)) if (w >= weight(r) && r !== 'wolf' && Math.random() < .6) { add(r); w -= weight(r); }
+    for (const r of any(isWolf)) if (w && r !== 'wolf' && Math.random() < .6) { add(r); w--; }
     if (w) add('wolf', w);
     left -= Math.floor(n / 6);
     add(pick(['seer', 'seer', 'sage', 'detective']));
@@ -267,10 +255,10 @@ function preset(kind, n) {
 const roleSum = c => Object.values(c).reduce((a, b) => a + b, 0);
 function setupError(n, c) {
   if (n < MINP) return `あと${MINP - n}人`;
-  const s = roleSum(c), sum = (l, f = () => 1) => l.reduce((a, r) => a + (c[r] || 0) * f(r), 0), w = sum(WOLVES), f = sum(FOXES);
+  const s = roleSum(c), sum = l => l.reduce((a, r) => a + (c[r] || 0), 0), w = sum(WOLVES), f = sum(FOXES);
   if (s > n) return `役職が${s - n}人多い`;
   if (!w) return '人狼がいない';
-  if (sum(WOLVES, weight) >= n - w - f) return '人狼が多すぎる';
+  if (w >= n - w - f) return '人狼が多すぎる';
   if (c.mason === 1) return '共有者は2人から';
   if (c.twin === 1) return '双子は2人';
   if (c.apprentice && !c.seer) return '見習いには占い師が必要';
@@ -286,7 +274,7 @@ function newGame(code, hostId) {
     acts: {}, ready: {}, votes: {}, notes: {}, log: [], chat: { day: [], wolf: [], mason: [], dead: [] },
     lovers: [], hunterQ: [], guardLast: {}, seen: [], morning: null, tally: null, run: null, win: null, lastExec: null,
     divs: {}, meds: {}, fake: {}, tk: newTalk(),
-    used: {}, open: {}, tough: {}, cult: {}, bond: {}, sickDay: 0, pardon: null,
+    used: {}, open: {}, tough: {}, sickDay: 0, pardon: null,
   };
 }
 const P = (G, id) => G.players.find(p => p.id === id);
@@ -307,9 +295,8 @@ function refreshRoles(G, reroll) {
   G.set.cn = n; G.set.roles = preset(G.set.mode, n);
 }
 
-const FIRST = { cupid: 'cupid', suitor: 'suit', stalker: 'stalk', duelist: 'duel' };
-const NIGHT = { seer: 'seer', sage: 'seer', guard: 'guard', doctor: 'guard', samurai: 'guard', detective: 'pair', assassin: 'kill', cult: 'cult' };
-const cultLeft = (G, p) => alive(G).map(q => q.id).filter(i => i !== p.id && !G.cult[i]);
+const FIRST = { cupid: 'cupid', suitor: 'suit' };
+const NIGHT = { seer: 'seer', sage: 'seer', guard: 'guard', doctor: 'guard', samurai: 'guard', detective: 'pair', assassin: 'kill' };
 // その人が今やること
 function need(G, p) {
   if (!p) return null;
@@ -320,7 +307,7 @@ function need(G, p) {
   if (G.phase === 'vote') return 'vote';
   if (G.phase === 'night') {
     if (isWolf(p.role)) return G.sickDay === G.day ? 'ready' : 'attack';
-    if (p.role === 'assassin' && G.used[p.id] || p.role === 'cult' && !cultLeft(G, p).length) return 'ready';
+    if (p.role === 'assassin' && G.used[p.id]) return 'ready';
     return NIGHT[p.role] || 'ready';
   }
   return null;
@@ -331,9 +318,8 @@ function targets(G, p) {
     case 'cupid': return al;
     case 'vote': return (G.run || al).filter(i => i !== p.id);
     case 'attack': return al.filter(i => !pack(P(G, i).role));
-    case 'cult': return cultLeft(G, p);
     case 'guard': return (p.role === 'doctor' ? al : others).filter(i => G.set.reguard || G.guardLast[p.id] !== i);
-    case 'seer': case 'shoot': case 'pair': case 'kill': case 'suit': case 'stalk': case 'duel': return others;
+    case 'seer': case 'shoot': case 'pair': case 'kill': case 'suit': return others;
   }
   return [];
 }
@@ -396,11 +382,10 @@ function act(G, id, a, now) {
         return;
       }
       if (!ok.includes(tg)) return;
-      if (['suit', 'stalk', 'duel'].includes(k)) {
+      if (k === 'suit') {
         if (id in G.acts) return;
-        G.acts[id] = tg; const nx = P(G, tg).name;
-        if (k === 'suit') { G.lovers = [id, tg]; note(G, id, `${nx} と恋人になった`); note(G, tg, `${p.name} と恋人になった`); }
-        else { G.bond[id] = tg; note(G, id, k === 'duel' ? `宿敵は ${nx}` : `${nx} を追っている`); }
+        G.acts[id] = tg; G.lovers = [id, tg];
+        note(G, id, `${P(G, tg).name} と恋人になった`); note(G, tg, `${p.name} と恋人になった`);
         return;
       }
       if (k === 'seer') {
@@ -489,16 +474,14 @@ function kill(G, id, how, list) {
     if (how === 'exec') { const q = pick(alive(G)); if (q) kill(G, q.id, 'curse', list); }
     if (how === 'attack') { const q = pick(alive(G).filter(q => isWolf(q.role))); if (q) kill(G, q.id, 'curse', list); }
   }
-  if (p.role === 'blackcat' && how === 'exec') { const q = pick(alive(G).filter(q => !isWolf(q.role))); if (q) kill(G, q.id, 'curse', list); }
   if (p.role === 'twin') for (const q of alive(G).filter(q => q.role === 'twin')) kill(G, q.id, 'love', list);
   if (G.lovers.includes(id)) kill(G, G.lovers.find(i => i !== id), 'love', list);
   if (isFox(p.role) && !alive(G).some(q => isFox(q.role)))
     for (const q of alive(G).filter(q => q.role === 'immoral')) kill(G, q.id, 'follow', list);
 }
 function judge(G) {
-  const a = alive(G), w = a.filter(p => isWolf(p.role)).reduce((s, p) => s + weight(p.role), 0), f = a.some(p => isFox(p.role));
+  const a = alive(G), w = a.filter(p => isWolf(p.role)).length, f = a.some(p => isFox(p.role));
   const h = a.filter(p => !isWolf(p.role) && !isFox(p.role)).length;
-  if (a.some(p => p.role === 'cult' && a.length > 1 && !cultLeft(G, p).length)) return 'c';
   if (w && w < h) return null;
   if (G.lovers.length && G.lovers.every(i => P(G, i).alive)) return 'l';
   if (f) return 'f';
@@ -508,11 +491,9 @@ function finish(G, win, now) {
   G.win = win;
   const cond = p => win === 'j' ? p.role === 'jester' && G.lastExec?.id === p.id
     : win === 'l' ? G.lovers.includes(p.id) || p.role === 'cupid'
-    : win === 'c' ? p.role === 'cult'
     : 'vwf'.includes(win) && ROLES[p.role].t === win;
-  const base = actives(G).filter(cond).map(p => p.id), dead = i => !P(G, i)?.alive;
-  const extra = p => p.role === 'neet' || (p.role === 'bat' && p.alive) || (p.role === 'tanner' && !p.alive) || (p.role === 'stalker' && base.includes(G.bond[p.id])) || (p.role === 'duelist' && p.alive && G.bond[p.id] && dead(G.bond[p.id]));
-  G.winners = actives(G).filter(p => base.includes(p.id) || extra(p)).map(p => p.id);
+  const extra = p => (p.role === 'bat' && p.alive) || (p.role === 'tanner' && !p.alive);
+  G.winners = actives(G).filter(p => cond(p) || extra(p)).map(p => p.id);
   enter(G, 'over', now);
 }
 // 死者が出たあとの流れ: ハンター → 勝敗 → 次へ
@@ -532,8 +513,6 @@ function settle(G, next, now) {
     }
   } else enter(G, next, now);
   if (next === 'night') {
-    const n = alive(G).filter(p => isWolf(p.role)).length;
-    for (const p of alive(G).filter(p => p.role === 'wildchild')) note(G, p.id, `残りの人狼は ${n}人`);
     if (G.sickDay === G.day) for (const p of alive(G).filter(p => isWolf(p.role))) note(G, p.id, '病気で襲えない');
   }
 }
@@ -594,7 +573,6 @@ function advance(G, now) {
       const top = Math.max(0, ...Object.values(c)), prey = top ? pick(Object.keys(c).filter(i => c[i] === top)) : null;
       const divined = by('seer', 'sage').map(p => [p.id, G.acts[p.id], P(G, G.acts[p.id]).role]), killers = by('assassin').map(p => [p.id, G.acts[p.id]]);
       const late = Object.keys(G.tough); G.tough = {};
-      for (const p of by('cult')) { G.cult[G.acts[p.id]] = 1; note(G, G.acts[p.id], 'カルトの信者になった'); }
       G.guardLast = Object.fromEntries(guards.map(p => [p.id, G.acts[p.id]]));
       const list = [];
       for (const i of late) kill(G, i, 'late', list);
@@ -603,20 +581,18 @@ function advance(G, now) {
         const sam = guards.find(p => p.role === 'samurai' && G.acts[p.id] === prey), r = t.role;
         if (guarded.includes(prey)) {
           if (sam) { const w = pick(wolves.filter(w => w.alive && G.acts[w.id] === prey)); if (w) kill(G, w.id, 'duel', list); kill(G, sam.id, 'duel', list); }
-        } else if (isFox(r) || r === 'parasite') { /* 効かない */ }
+        } else if (isFox(r)) { /* 効かない */ }
         else if (r === 'elder' && !G.used[prey]) { G.used[prey] = 1; note(G, prey, '襲撃に耐えた'); }
         else if (r === 'cursed') { t.role = 'wolf'; delete G.tk.plan[prey]; note(G, prey, '人狼になった'); for (const w of wolves) note(G, w.id, `${t.name} が人狼になった`); }
         else if (r === 'tough') { G.tough[prey] = 1; note(G, prey, '深手を負った。次の夜に死ぬ'); }
         else {
           if (r === 'sick') G.sickDay = G.day + 1;
-          if (wolves.some(w => w.role === 'wisewolf')) for (const w of wolves) note(G, w.id, `${t.name} は ${ROLES[r].n} だった`);
           kill(G, prey, 'attack', list);
         }
       }
       for (const [s, i, r] of divined) {
-        if (r === 'fox' || (r === 'kyubi' && G.used[i])) kill(G, i, 'divine', list);
-        if (r === 'kyubi') G.used[i] = 1;
-        if (r === 'cursefox' || r === 'cursedwolf') kill(G, s, 'curse', list);
+        if (r === 'fox') kill(G, i, 'divine', list);
+        if (r === 'cursedwolf') kill(G, s, 'curse', list);
       }
       for (const [k, i] of killers) { G.used[k] = 1; kill(G, i, 'kill', list); }
       const dead = shuffle(list.map(d => d.id));
@@ -766,8 +742,6 @@ function suspect(G, p, cands) {
     if ((pack(p.role) || p.role === 'fanatic') && isWolf(q.role) || pack(p.role) && pack(q.role)) s -= 9;
     if (G.open[t]) s -= 6;
     if (p.role === 'twin' && q.role === 'twin') s -= 9;
-    if (p.role === 'duelist' && G.bond[p.id] === t) s += 5;
-    if (p.role === 'stalker' && G.bond[p.id] === t) s -= 9;
     if ((p.role === 'mason' && q.role === 'mason') || (p.role === 'immoral' && isFox(q.role))) s -= 9;
     if (G.lovers.includes(p.id) && G.lovers.includes(t)) s -= 9;
     return s;
@@ -799,7 +773,7 @@ function hear(G, p, text, now) {
 }
 // 名乗り出るかどうかの予定
 function plan(G, p) {
-  const r = Math.random(), real = p.role === 'seer' || p.role === 'sage', as = real ? 'seer' : p.role === 'medium' ? 'medium' : ['madman', 'fanatic', 'whisper', 'blackcat', 'parasite'].includes(p.role) && r < .55 ? 'seer' : isWolf(p.role) && r < .15 ? 'seer' : null;
+  const r = Math.random(), real = p.role === 'seer' || p.role === 'sage', as = real ? 'seer' : p.role === 'medium' ? 'medium' : ['madman', 'fanatic', 'whisper'].includes(p.role) && r < .55 ? 'seer' : isWolf(p.role) && r < .15 ? 'seer' : null;
   G.tk.plan[p.id] = as && { as, day: as === 'medium' ? 2 : Math.random() < .55 ? 1 : 2, fake: !real && as !== p.role };
 }
 // 結果の発表。発言したら true
@@ -966,7 +940,9 @@ async function enterRoom(code, name, create) {
     const saved = store.get('host:' + code);
     R.keys = {}; R.sent = {};
     R.G = saved?.G || newGame(code, me.id);
-    { const base = newGame(code, me.id); R.G = { ...base, ...R.G, set: { ...base.set, ...R.G.set } }; } R.pubs = saved?.pubs || {}; R.acks = saved?.acks || {};
+    { const base = newGame(code, me.id); R.G = { ...base, ...R.G, set: { ...base.set, ...R.G.set } };
+      for (const x in R.G.set.roles) if (!ROLES[x]) delete R.G.set.roles[x]; // なくなった役職を外す
+      if (R.G.players.some(p => p.role && !ROLES[p.role])) toLobby(R.G); } R.pubs = saved?.pubs || {}; R.acks = saved?.acks || {};
     R.c.subscribe(['up', 'q', 'w/+']);
     act(R.G, me.id, { type: 'join', name }, Date.now());
     R.timer = setInterval(() => { tickHost(); }, 400);
@@ -1102,7 +1078,7 @@ const ICON = { v: '<path d="M24 6L44 24H4Z" fill="#3f7d8c"/><path d="M10 24h28v1
 const icon = t => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICON[t]}</svg>`;
 const nameOf = id => esc(pub.players.find(p => p.id === id)?.name ?? '');
 const mine = () => pub.players.find(p => p.id === R.me.id);
-const WIN = { v: '村人陣営の勝ち', w: '人狼陣営の勝ち', f: '妖狐陣営の勝ち', j: 'てるてるの勝ち', l: '恋人の勝ち', c: 'カルトの勝ち', d: '引き分け' };
+const WIN = { v: '村人陣営の勝ち', w: '人狼陣営の勝ち', f: '妖狐陣営の勝ち', j: 'てるてるの勝ち', l: '恋人の勝ち', d: '引き分け' };
 const TITLE = { lobby: '準備中', role: '役職確認', day: '昼', vote: '投票', exec: '処刑', hunter: '最期の一発', night: '夜', over: '決着' };
 
 function deckHtml() {
@@ -1189,9 +1165,9 @@ function panel(g, q, me, host) {
     case 'vote': return big(q.vote ? `${nameOf(q.vote)} に投票済み` : '誰を処刑する？') + go(s[0] ? `${s[0]} に投票` : '家を選ぶ', 'do', !s[0] || sel[0] === q.vote) + wait;
     case 'pair': case 'cupid': return q.done ? big(q.need === 'pair' ? esc(q.notes.at(-1)?.t || '') : '恋人を結んだ') + wait : big(q.need === 'pair' ? '調べる2人を選ぶ' : '恋人を2人選ぶ') + go(s.length === 2 ? `${s.join(' と ')}` : `あと${2 - s.length}人`, 'do', s.length < 2 || (q.need === 'cupid' && !flipped)) + wait;
     case 'attack': return big(q.act ? `${nameOf(q.act)} を狙う` : '誰を襲う？') + go(s[0] ? `${s[0]} を襲う` : '家を選ぶ', 'do', !s[0] || sel[0] === q.act) + wait;
-    case 'suit': case 'stalk': case 'duel': case 'cult': case 'kill': {
-      const [ask, verb] = { suit: ['誰に告白する？', 'に告白する'], stalk: ['誰を追う？', 'を追う'], duel: ['宿敵は誰？', 'を宿敵にする'], cult: ['誰を信者にする？', 'を信者にする'], kill: ['誰を消す？', 'を消す'] }[q.need];
-      if (q.done) return big(q.act ? `${nameOf(q.act)} ${{ suit: 'と恋人になった', stalk: 'を追っている', duel: 'が宿敵', cult: 'を誘った', kill: 'を消す' }[q.need]}` : '見送った') + wait;
+    case 'suit': case 'kill': {
+      const [ask, verb] = { suit: ['誰に告白する？', 'に告白する'], kill: ['誰を消す？', 'を消す'] }[q.need];
+      if (q.done) return big(q.act ? `${nameOf(q.act)} ${{ suit: 'と恋人になった', kill: 'を消す' }[q.need]}` : '見送った') + wait;
       return big(ask) + go(s[0] ? `${s[0]} ${verb}` : '家を選ぶ', 'do', !s[0] || (g.phase === 'role' && !flipped)) + (q.need === 'kill' ? '<button class="ghost" style="width:100%" data-a="skip">見送る</button>' : '') + wait;
     }
     case 'seer': return q.done ? big(esc(q.notes.at(-1)?.t || '')) + wait : big('誰を占う？') + go(s[0] ? `${s[0]} を占う` : '家を選ぶ', 'do', !s[0]) + wait;
@@ -1215,7 +1191,7 @@ function settings(g, host) {
   return `<div class="box"><h2>役職</h2><div class="seg">${seg}</div>${teams}</div><div class="box"><h2>ルール</h2>${pickr('talk', '議論', sec([60, 120, 180, 300, 420, 600]))}${pickr('vote', '投票', sec([30, 60, 90, 120]))}${pickr('night', '夜', sec([30, 60, 90, 120]))}${pickr('tie', '同票', [['run', '決選投票'], ['random', 'ランダム'], ['none', '処刑なし']])}${pickr('first', '初日の占い', [['white', 'おまかせ1人'], ['none', 'なし']])}${sw('noFirst', '初日の処刑なし')}${sw('reguard', '騎士の連続護衛')}${sw('reveal', '死亡時に役職を公開')}${sw('grave', '墓場で全役職を公開')}${sw('cpuTalk', 'CPUの会話')}</div>`;
 }
 
-const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${dev ? location.search : '?v=6'}#${R.code}`;
+const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${dev ? location.search : '?v=7'}#${R.code}`;
 function invite() {
   const el = $('qr'); if (!el || el.firstChild) return;
   try { const q = qrcode(0, 'M'); q.addData(roomUrl()); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); } catch {}
@@ -1250,7 +1226,7 @@ $('room').addEventListener('click', async e => {
     case 'abort': if (R.abort) { R.abort = false; return action({ type: 'again' }); } R.abort = true; return render();
     case 'share': {
       const url = roomUrl();
-      if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: '人狼の村', url }); } catch {} return; }
+      if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'ウソつき村の夜', url }); } catch {} return; }
       try { await navigator.clipboard.writeText(url); R.copied = true; render(); setTimeout(() => { if (R) { R.copied = false; render(); if (pub?.phase === 'lobby') invite(); } }, 1500); } catch {}
       return;
     }
