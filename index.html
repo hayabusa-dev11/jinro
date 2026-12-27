@@ -68,9 +68,29 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
 .box{background:var(--card);border-radius:18px;padding:16px;margin-top:16px;transition:background .8s}
 #panel .big{font-size:22px;margin-bottom:12px;overflow-wrap:anywhere}
 #panel>*+*{margin-top:10px}
-.bar{display:flex;gap:8px;flex-wrap:wrap}.bar button{flex:1;background:var(--ground)}
+.bar{display:flex;gap:8px;flex-wrap:wrap}.bar button{flex:1 1 auto;background:var(--ground);white-space:nowrap;font-size:15px;padding:8px 10px}
 .cols{display:grid;gap:0 16px}
 @media(min-width:820px){.cols{grid-template-columns:1.25fr 1fr;align-items:start}#village{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}}
+/* 広場と人 */
+#yard{position:relative}#plaza{height:0;position:relative;overflow:hidden;opacity:0;transition:height .7s 1.6s,opacity .7s 1.5s}
+.out #plaza{height:186px;opacity:1;transition:height .5s,opacity .5s}
+#plaza::before{content:"";position:absolute;inset:14px 0 6px;border-radius:50%;background:var(--hill);opacity:.28}
+#prop{position:absolute;left:50%;top:54px;width:112px;translate:-50% 0}#prop svg{display:block;width:100%}
+#folk{position:absolute;inset:0;pointer-events:none}
+.man{position:absolute;left:0;top:0;width:0;height:0;transition:transform 0s linear,opacity .5s}
+.man .hop{position:absolute;width:var(--w);left:calc(var(--w)/-2);bottom:0;transform-origin:50% 100%}
+.man svg{display:block;width:100%;overflow:visible}
+.man>b{position:absolute;top:0;left:-34px;width:68px;text-align:center;font-size:12px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.many .man>b{display:none}
+.man.in{opacity:0}.man.in .hop{transform:scale(.6)}.man.gone{opacity:0;transition-duration:0s,1.4s!important}
+.man.left .hop>svg{transform:scaleX(-1)}
+.man.walk .hop{animation:step .34s ease-in-out infinite}.man.walk .leg{animation:leg .34s linear infinite;transform-box:fill-box;transform-origin:50% 0}.man.walk .leg.b{animation-delay:-.17s}
+@keyframes step{50%{transform:translateY(-3px) rotate(2deg)}}@keyframes leg{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(24deg)}}
+.man.talk .hop{animation:talk .5s ease-in-out 5}@keyframes talk{50%{transform:translateY(-4px) scale(1.04,.98)}}
+.man.pickable{pointer-events:auto}.man.pickable .hop::before{content:"";position:absolute;inset:-8px -8px -4px}
+.man.pickable .hop{cursor:pointer}.man.chosen .hop{filter:drop-shadow(0 0 0 #fff) drop-shadow(0 0 5px #fff)}.man.chosen .hop{transform:scale(1.2)}
+.man.done .hop::after{content:"✓";position:absolute;right:-7px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--ink);color:var(--ground);font:900 12px/18px sans-serif;text-align:center}
+.say{position:absolute;bottom:calc(var(--w)*1.5 + 8px);width:max-content;max-width:180px;text-align:center;font-size:13px;line-height:1.35;font-weight:700;color:#2a1512;border:2.5px solid;border-radius:12px;padding:6px 10px;box-shadow:0 2px 0 #0003;animation:pop .25s}
+.nm{display:inline-block;padding:0 .45em;border-radius:.45em;font-weight:900;line-height:1.45;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 /* 役職カード */
 #card{width:100%;text-align:left;display:flex;gap:14px;align-items:center;min-height:76px}
 #card svg{width:48px;flex:none}
@@ -80,8 +100,8 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
 .notes li{padding:6px 0;border-top:1.5px solid var(--line)}
 .notes em{font-style:normal;color:var(--sub);margin-right:8px;font-size:14px}
 /* 会話 */
-#msgs{min-height:52px;max-height:230px;overflow-y:auto;overscroll-behavior:contain;margin-bottom:10px;overflow-wrap:anywhere}
-#msgs p{margin:0 0 6px}#msgs b{margin-right:8px;font-weight:900}
+#msgs{min-height:52px;max-height:300px;overflow-y:auto;overscroll-behavior:contain;margin-bottom:10px;overflow-wrap:anywhere}
+#msgs:empty{display:none}.msg{width:fit-content;max-width:88%;margin:0 0 9px;padding:7px 12px 8px;border:2.5px solid;border-radius:4px 16px 16px;color:#2a1512;line-height:1.45}.msg.my{margin-left:auto;border-radius:16px 4px 16px 16px}.msg .nm{font-size:13px;margin-bottom:3px}.msg>div .nm{font-size:inherit;margin:0}
 #say{display:flex;gap:8px}#say input{background:var(--ground)}#say button{background:var(--ink);color:var(--ground);flex:none}
 /* 設定 */
 .team{font-weight:900;margin:16px 0 4px;font-size:14px;color:var(--sub)}
@@ -111,7 +131,7 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
 #result h2{font-size:clamp(46px,15vw,62px);margin:0 0 6px}
 #result .sum{font-weight:900;font-size:18px}
 #result .who{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,76px));justify-content:center;gap:8px;margin:14px 0 18px;font-size:14px;line-height:1.25}
-#result .who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#result .who small{font-size:13px}
+#result .who small{display:block;font-size:13px}
 #result button{width:100%;margin-top:8px;background:#2a151222}#result.lose button{background:#ffe3cf26}#result .go{background:#d5402b;color:#fff}
 #net{position:fixed;left:50%;translate:-50% 0;bottom:calc(14px + env(safe-area-inset-bottom));background:var(--ink);color:var(--ground);padding:10px 18px;border-radius:24px;font-weight:900;z-index:9;white-space:nowrap}
 #log p{margin:0;padding:6px 0;border-top:1.5px solid var(--line)}#log p:first-child{border:0}
@@ -153,7 +173,7 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
     <div class="in"><div><h1 id="title"></h1><div id="subtitle" style="font-weight:700"></div></div><div class="tr"><div id="timer" class="big" role="timer"></div><button type="button" class="snd" data-snd></button></div></div>
   </header>
   <main>
-    <div id="village"></div>
+    <div id="yard"><div id="village"></div><div id="plaza"><div id="prop"></div></div><div id="folk" aria-hidden="true"></div></div>
     <div class="cols">
       <div>
         <div id="panel" class="box" aria-live="polite"></div>
@@ -163,7 +183,7 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
       <div>
         <div class="box" id="chatbox"><h2 id="chname"></h2><div id="msgs"></div><form id="say"><input id="text" maxlength="120" aria-label="メッセージ" autocomplete="off"><button>送る</button></form></div>
         <div class="box" id="logbox"><h2>できごと</h2><div id="log"></div></div>
-        <div class="box" id="deckbox"><h2>役職</h2><div id="deck" class="tags"></div></div>
+        <div class="box" id="deckbox"><h2>役職</h2><div id="deck"></div></div>
         <div id="hostbar"></div>
       </div>
     </div>
@@ -935,6 +955,7 @@ function makeSynth(ctx, dest) {
     select: t => { tone(S, t, 440, .09, .3, { type: 'triangle', wetv: .2 }); tone(S, t + .06, 622, .12, .28, { type: 'triangle', wetv: .3 }); },
     confirm: t => { tone(S, t, 130, .3, .5, { to: [[.12, 60]], wetv: .2 }); bell(S, t + .03, 12, .12); },
     chat: t => tone(S, t, 760, .11, .35, { to: [[.05, 980]], wetv: .15 }),
+    steps: t => { for (let k = 0; k < 9; k++) hiss(S, t + k * .19 + Math.random() * .05, .06, .16, { f: 260 + (k % 2) * 90, q: 1.5, wetv: .1 }); },
     knock: t => { for (const d of [0, .16]) { hiss(S, t + d, .07, .5, { f: 420, q: 2 }); tone(S, t + d, 170, .1, .45, { to: [[.06, 90]], wetv: .2 }); } },
     second: t => { tick(S, t, 1, 2600); tone(S, t, 1250, .06, .25); },
     // 遠吠え
@@ -1200,11 +1221,11 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('online', () => R?.c?.refresh());
 
 /* ---------- 画面 ---------- */
-const ROOF = ['#d5402b', '#3f7d8c', '#e0a13a', '#6b5b95', '#5a8f4e', '#d77a9b', '#2f5d8a', '#b5653a', '#7a9e9f', '#8c2f39'];
+const ROOF = ['#d5402b', '#2f7f95', '#e8a92f', '#7a5bb0', '#4f9447', '#e07aa5', '#2b5fae', '#a85a2a', '#5fbfb2', '#8c1f45', '#b7c93a', '#f08a4b', '#3f4a63', '#b88ad9', '#1f6b4a', '#f3cf5b', '#6d7f8f', '#c23a8a', '#7fb7e6', '#6b4a2f'];
 const last = {};
 const put = (id, h) => { if (last[id] !== h) { $(id).innerHTML = h; last[id] = h; } };
 function house(c, on, night, me) {
-  const wall = on ? '#f4e4c4' : '#8b8478', roof = on ? ROOF[c % 10] : '#5c5751', win = !on ? '#3a3632' : night ? '#ffcf5a' : '#6b4a35';
+  const wall = on ? '#f4e4c4' : '#8b8478', roof = on ? ROOF[c % ROOF.length] : '#5c5751', win = !on ? '#3a3632' : night ? '#ffcf5a' : '#6b4a35';
   const flip = c % 20 >= 10 ? ' transform="matrix(-1 0 0 1 100 0)"' : '';
   return `<svg viewBox="0 0 100 86" aria-hidden="true"><g${flip}><ellipse cx="50" cy="80" rx="44" ry="5" fill="#0003"/><path d="M68 14h11v24H68z" fill="${on ? '#8a5a44' : '#4b4742'}"/><path d="M18 40h64v40H18z" fill="${wall}"/><path d="M62 40h20v40H62z" fill="#0002"/><path d="M50 8L92 44H8Z" fill="${roof}"/><path d="M50 8L92 44H66Z" fill="#0002"/><path d="M28 50h18v16H28z" fill="${win}"/><path d="M37 50v16M28 58h18" stroke="${wall}" stroke-width="2.5"/><path d="M56 80V60q0-7 7-7t7 7v20z" fill="${on ? '#5d3a2a' : '#45413c'}"/>${on ? '' : '<path d="M24 48l26 20M50 48L24 68" stroke="#b9b0a2" stroke-width="4"/>'}</g>${me ? '<path d="M50 9V-1" stroke="#fff" stroke-width="2.5"/><path d="M50 0l16 5-16 5z" fill="#fff" stroke="#0004"/>' : ''}</svg>`;
 }
@@ -1212,7 +1233,20 @@ $('town').innerHTML = [[8, 0], [62, 3], [116, 2], [318, 4], [356, 7]].map(([x, c
 
 const ICON = { v: '<path d="M24 6L44 24H4Z" fill="#3f7d8c"/><path d="M10 24h28v18H10z" fill="#f4e4c4"/><path d="M20 30h8v12h-8z" fill="#5d3a2a"/>', w: '<path d="M8 4l10 9h12L40 4v20L24 44 8 24z" fill="#6b7a80"/><path d="M24 44L14 26l10 5 10-5z" fill="#e8e2d4"/><path d="M14 20l7 3-7 2zM34 20l-7 3 7 2z" fill="#d5402b"/>', f: '<path d="M6 4l11 10h14L42 4v18L24 44 6 22z" fill="#e0a13a"/><path d="M24 44L10 26l14 4 14-4z" fill="#fff5e2"/><path d="M14 22l6 1-6 2zM34 22l-6 1 6 2z" fill="#331b16"/>', s: '<circle cx="24" cy="15" r="11" fill="#f4e4c4"/><path d="M24 24L42 44Q36 40 30 44Q24 40 18 44Q12 40 6 44Z" fill="#f4e4c4"/><path d="M15 25h18" stroke="#d5402b" stroke-width="4"/><circle cx="20" cy="15" r="1.8"/><circle cx="28" cy="15" r="1.8"/>', x: '<rect x="8" y="3" width="32" height="42" rx="5" fill="#d5402b"/><path d="M24 12l9 12-9 12-9-12z" fill="#f4e4c4"/>' };
 const icon = t => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICON[t]}</svg>`;
-const nameOf = id => esc(pub.players.find(p => p.id === id)?.name ?? '');
+// 名前は家の屋根と同じ色の札で見せる
+const light = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return r * .299 + g * .587 + b * .114 > 150; };
+const tag = (name, c) => { const bg = ROOF[c % ROOF.length]; return `<span class="nm" style="background:${bg};color:${light(bg) ? '#22130f' : '#fff'}">${esc(name)}</span>`; };
+// 会話の枠と地の色も家の色にそろえる(地は薄くして文字を読みやすく)
+const pale = h => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * .22 + 252 * .78).toString(16).padStart(2, '0')).join('');
+const talkCss = c => { const k = ROOF[c % ROOF.length]; return `border-color:${k};background:${pale(k)}`; };
+const nameOf = id => { const p = pub.players.find(p => p.id === id); return p ? tag(p.name, p.color) : ''; };
+// 文章の中に出てくる名前を札に置きかえる
+function withNames(text) {
+  const ps = pub.players.filter(p => p.name.length > 1).sort((a, b) => b.name.length - a.name.length);
+  let out = '', i = 0;
+  while (i < text.length) { const p = ps.find(p => text.startsWith(p.name, i)); if (p) { out += tag(p.name, p.color); i += p.name.length; } else out += esc(text[i++]); }
+  return out;
+}
 const mine = () => pub.players.find(p => p.id === R.me.id);
 const WIN = { v: '村人陣営の勝ち', w: '人狼陣営の勝ち', f: '妖狐陣営の勝ち', j: 'てるてるの勝ち', l: '恋人の勝ち', d: '引き分け' };
 const TITLE = { lobby: '準備中', role: '役職確認', day: '昼', vote: '投票', exec: '処刑', hunter: '最期の一発', night: '夜', over: '決着' };
@@ -1220,14 +1254,14 @@ const TITLE = { lobby: '準備中', role: '役職確認', day: '昼', vote: '投
 function deckHtml() {
   const c = { ...pub.set.roles }, v = pub.players.filter(p => !p.spec).length - roleSum(c);
   if (v > 0) c.villager = v;
-  return Object.keys(ROLES).filter(r => c[r]).map(r => `<span>${ROLES[r].n} ${c[r]}</span>`).join('');
+  return Object.keys(TEAMS).map(t => { const rs = Object.keys(ROLES).filter(r => c[r] && ROLES[r].t === t); return rs.length ? `<div class="team">${TEAMS[t]}</div>${rs.map(r => `<div class="r"><div><b>${ROLES[r].n}</b><span class="sub">${ROLES[r].d}</span></div><b>${c[r]}人</b></div>`).join('')}` : ''; }).join('');
 }
 
 function render() {
   if (!R || !pub) return;
   const g = pub, me = mine(), q = priv || { targets: [], mates: {}, notes: [], chat: [] }, host = g.hostId === R.me.id, lobby = g.phase === 'lobby';
   const stage = `${g.round}/${g.phase}/${g.day}/${g.run || ''}`;
-  if (R.stage !== stage) { sel = []; flipped = false; R.kick = null; R.stage = stage; }
+  if (R.stage !== stage) { if (R.stage && document.activeElement !== $('text')) scrollTo({ top: 0, behavior: 'smooth' }); sel = []; flipped = false; R.kick = null; R.stage = stage; }
   if (g.round !== seenRound) { seenRound = g.round; flipped = false; }
   sel = sel.filter(i => q.targets.includes(i));
   document.body.dataset.ph = g.phase;
@@ -1247,12 +1281,13 @@ function render() {
     return `<button class="h${p.alive ? '' : ' dead'}${p.online ? '' : ' off'}${can ? ' can' : ''}${sel.includes(p.id) ? ' sel' : ''}" data-a="${can ? 'sel' : kick ? 'kick' : ''}" data-v="${esc(p.id)}" ${can || kick ? '' : 'disabled'} ${can ? `aria-pressed="${sel.includes(p.id)}"` : ''}>${house(p.color, p.alive, dark, p.id === R.me.id)}<b>${esc(p.name)}</b>${small ? `<small>${small}</small>` : ''}${badge ? `<i>${badge}</i>` : ''}${kick ? '<u aria-label="外す">×</u>' : ''}</button>`;
   }).join(''));
 
+  folk(g, q, picking);
   put('panel', panel(g, q, me, host));
   // 役職カード
   $('card').hidden = !q.role || lobby;
   if (q.role) {
     const r = ROLES[q.role], mates = Object.entries(q.mates).filter(() => me?.alive);
-    put('card', flipped ? `${icon(r.t)}<span style="flex:1"><span class="big">${r.n}</span><span>${r.d}</span>${mates.length ? `<span>${mates.map(([i, x]) => `${nameOf(i)}(${ROLES[x].n})`).join('、')}</span>` : ''}${q.notes.length ? `<ul class="notes">${q.notes.map(n => `<li><em>${n.d || 1}日目</em>${esc(n.t)}</li>`).join('')}</ul>` : ''}</span>` : `${icon('x')}<span class="big">役職を見る</span>`);
+    put('card', flipped ? `${icon(r.t)}<span style="flex:1"><span class="big">${r.n}</span><span>${r.d}</span>${mates.length ? `<span>${mates.map(([i, x]) => `${nameOf(i)}(${ROLES[x].n})`).join('、')}</span>` : ''}${q.notes.length ? `<ul class="notes">${q.notes.map(n => `<li><em>${n.d || 1}日目</em>${withNames(n.t)}</li>`).join('')}</ul>` : ''}</span>` : `${icon('x')}<span class="big">役職を見る</span>`);
   }
   // 設定
   if (!$('settings').contains(document.activeElement) || document.activeElement.tagName !== 'SELECT') put('settings', lobby ? settings(g, host) : '');
@@ -1261,11 +1296,11 @@ function render() {
   $('chatbox').hidden = !ch;
   if (ch) {
     $('chname').textContent = { day: '会話', wolf: '人狼の会話', mason: '共有者の会話', dead: '墓場' }[ch];
-    const h = list.map(m => `<p><b>${esc(m.n)}</b>${esc(m.t)}</p>`).join('');
+    const h = list.map(m => `<div class="msg${me && m.c === me.color && m.n === me.name ? ' my' : ''}" style="${talkCss(m.c)}">${tag(m.n, m.c)}<div>${withNames(m.t)}</div></div>`).join('');
     if (last.msgs !== h) { put('msgs', h); $('msgs').scrollTop = 1e6; }
   }
   $('logbox').hidden = lobby || !g.log.length;
-  put('log', [...g.log].reverse().map(l => `<p>${l.d ? `<span class="sub">${l.d}日目</span> ` : ''}${esc(l.t)}</p>`).join(''));
+  put('log', [...g.log].reverse().map(l => `<p>${l.d ? `<span class="sub">${l.d}日目</span> ` : ''}${withNames(l.t)}</p>`).join(''));
   $('deckbox').hidden = lobby; put('deck', deckHtml());
   put('hostbar', lobby ? '' : host && g.phase !== 'over' ? `<div class="bar">${g.deadline ? '<button data-a="add">1分延ばす</button>' : ''}<button data-a="force">次へ進める</button><button data-a="abort">${R.abort ? '本当に終える' : 'ゲームを終える'}</button></div>` : '');
   if (lobby) invite();
@@ -1285,10 +1320,89 @@ function result(g, me, host) {
   const ground = lose ? '#1d0608' : '#c96f42', sky = lose ? '#5e1417' : '#f0a868', disc = lose ? '#d5402b' : '#fff1cf';
   d.className = lose ? 'lose' : '';
   d.innerHTML = `<svg class="art" viewBox="0 0 360 130" aria-hidden="true"><path d="M0 0h360v130H0z" fill="${sky}"/><circle cx="180" cy="${lose ? 58 : 74}" r="46" fill="${disc}"/><path d="M0 104Q90 76 180 96T360 88V130H0Z" fill="${ground}"/>${[40, 104, 200, 268].map((x, i) => `<svg x="${x}" y="${66 + (i % 2) * 8}" width="56" height="48">${house(i, !lose || i === 2, true).replace('<svg ', '<svg width="56" height="48" ')}</svg>`).join('')}</svg>`
-    + `<div class="in2"><h2 id="rt">${head}</h2><div class="sum">${WIN[g.win]}</div>${g.winners.length ? `<div class="who">${g.winners.map(i => { const p = g.players.find(p => p.id === i); return p ? `<div>${house(p.color, true, false, p.id === R.me.id)}<b>${esc(p.name)}</b><small>${ROLES[p.role]?.n ?? ''}</small></div>` : ''; }).join('')}</div>` : '<div style="height:16px"></div>'}${host ? '<button class="go" data-a="again">もう一度</button>' : ''}<button data-a="close">閉じる</button></div>`;
+    + `<div class="in2"><h2 id="rt">${head}</h2><div class="sum">${WIN[g.win]}</div>${g.winners.length ? `<div class="who">${g.winners.map(i => { const p = g.players.find(p => p.id === i); return p ? `<div>${house(p.color, true, false, p.id === R.me.id)}${tag(p.name, p.color)}<small>${ROLES[p.role]?.n ?? ''}</small></div>` : ''; }).join('')}</div>` : '<div style="height:16px"></div>'}${host ? '<button class="go" data-a="again">もう一度</button>' : ''}<button data-a="close">閉じる</button></div>`;
   if (d.showModal) { if (!d.open) d.showModal(); d.scrollTop = 0; }
 }
 
+
+/* ---------- 村人の動き ---------- */
+const men = new Map(); // id → 画面上の人
+const figure = c => { const k = ROOF[c % ROOF.length], hair = ['#3a241b', '#6b3f22', '#1f1a1a', '#8a5a2c', '#4b2e3c'][c % 5], skin = ['#f3c9a0', '#e5b185', '#f7d7b5'][c % 3];
+  return `<svg viewBox="0 0 40 60" aria-hidden="true"><ellipse cx="20" cy="57" rx="13" ry="3" fill="#0003"/><g class="leg a"><path d="M13 42h6v14h-6z" fill="#3b2a26"/></g><g class="leg b"><path d="M21 42h6v14h-6z" fill="#3b2a26"/></g><path d="M20 21C30 21 32 32 33 46H7C8 32 10 21 20 21Z" fill="${k}"/><path d="M20 21C30 21 32 32 33 46H23Z" fill="#0002"/><circle cx="20" cy="14" r="10" fill="${skin}"/>${c % 2 ? `<path d="M9 15C8 3 32 3 31 15C26 9 14 9 9 15Z" fill="${hair}"/>` : `<path d="M9 22C6 2 34 2 31 22L28 12H12Z" fill="${hair}"/>`}<circle cx="16.5" cy="15" r="1.3" fill="#22130f"/><circle cx="23.5" cy="15" r="1.3" fill="#22130f"/></svg>`; };
+const PROP = {
+  day: '<svg viewBox="0 0 120 70"><ellipse cx="60" cy="62" rx="50" ry="7" fill="#0002"/><path d="M52 30h16v30H52z" fill="#6b4329"/><ellipse cx="60" cy="30" rx="50" ry="16" fill="#8a5a36"/><ellipse cx="60" cy="26" rx="50" ry="16" fill="#b67a48"/><path d="M34 16h9v10h-9zM78 20h9v10h-9z" fill="#fff5e2"/><path d="M52 24l18-5 5 8-18 5z" fill="#fff5e2"/></svg>',
+  vote: '<svg viewBox="0 0 120 70"><ellipse cx="60" cy="63" rx="38" ry="6" fill="#0003"/><path d="M34 26h52v36H34z" fill="#d9a05c"/><path d="M68 26h18v36H68z" fill="#0002"/><path d="M30 18h60v10H30z" fill="#f0bd78"/><path d="M48 21h24v4H48z" fill="#3a1512"/><path d="M52 6h16v16H52z" fill="#fff5e2"/><path d="M56 12l3 4 6-8" fill="none" stroke="#d5402b" stroke-width="2.5"/></svg>',
+};
+function folk(g, q, picking) {
+  if (!$('yard').clientWidth) return; // まだ画面に出ていない
+  const out = ['day', 'vote', 'exec', 'hunter'].includes(g.phase), yard = $('yard'), stage = `${g.round}/${g.phase}/${g.day}/${g.run || ''}`, first = folk.room !== R;
+  if (first) { folk.room = R; $('folk').innerHTML = ''; men.clear(); folk.chat = g.chat.length ? g.chat.at(-1).c + g.chat.at(-1).t : ''; }
+  yard.classList.toggle('out', out);
+  if (out) put('prop', PROP[g.phase === 'day' ? 'day' : 'vote']);
+  const W = yard.clientWidth, top = $('village').offsetTop + $('village').offsetHeight, H = 186, cx = W / 2, cy = top + H * .54;
+  const victims = g.exec ? [g.exec.id, ...g.exec.extra] : [];
+  const here = out ? g.players.filter(p => !p.spec && (p.alive || victims.includes(p.id) || g.hunter === p.id)) : [];
+  const box = yard.getBoundingClientRect(), w = here.length > 12 ? 26 : 32;
+  yard.classList.toggle('many', here.length > 10);
+  for (const [id, m] of men) if (!g.players.some(p => p.id === id)) { m.el.remove(); men.delete(id); }
+  for (const p of g.players) {
+    const hs = $('village').querySelector(`[data-v="${CSS.escape(p.id)}"] svg`); if (!hs) continue;
+    const r = hs.getBoundingClientRect(), door = [r.left - box.left + r.width * (p.color % 20 >= 10 ? .37 : .63), r.top - box.top + r.height * .95];
+    let m = men.get(p.id);
+    if (!m) {
+      const el = document.createElement('div'); el.className = 'man in'; el.innerHTML = `<div class="hop">${figure(p.color)}</div><b></b>`; $('folk').append(el);
+      m = { el, at: null }; men.set(p.id, m);
+    }
+    const el = m.el, i = here.indexOf(p); let to = door, inside = true;
+    if (i >= 0) {
+      inside = false;
+      const a = Math.PI * 2 * (i + .5) / here.length - Math.PI / 2, rx = Math.min(W / 2 - 24, 90 + here.length * 14);
+      to = [cx + rx * Math.cos(a), cy + H * .33 * Math.sin(a) + 14];
+      const c = (g.run && g.phase === 'vote' ? g.run : victims.slice(0, 1)).indexOf(p.id);
+      if (c >= 0) to = [cx + (c - ((g.run?.length || 1) - 1) / 2) * 44, cy + H * .4]; // 決選投票や処刑の人は前へ出る
+    }
+    el.querySelector('b').textContent = p.name; el.style.setProperty('--w', w + 'px');
+    const move = (xy, fast) => {
+      const k = xy.map(Math.round).join(); if (m.at === k) return;
+      const from = m.at?.split(',').map(Number), dist = from ? Math.hypot(xy[0] - from[0], xy[1] - from[1]) : 0;
+      m.at = k; const ms = !from || fast ? 0 : Math.min(2200, 500 + dist * 6);
+      el.style.transitionDuration = `${ms}ms, .5s`; el.style.transform = `translate(${xy[0]}px,${xy[1]}px)`; el.style.zIndex = Math.round(xy[1]);
+      if (ms) { el.classList.toggle('left', xy[0] < from[0]); el.classList.add('walk'); clearTimeout(m.w); m.w = setTimeout(() => el.classList.remove('walk'), ms); }
+      return ms;
+    };
+    if (!m.at) { move(first && !inside ? to : door); el.getBoundingClientRect(); } // 最初は家の戸口に置く
+    const wasIn = el.classList.contains('in');
+    if (inside) { const ms = move(to) || 0; clearTimeout(m.h); if (!wasIn) m.h = setTimeout(() => el.classList.add('in'), Math.max(0, ms - 250)); }
+    else {
+      clearTimeout(m.h);
+      el.classList.remove('in');
+      if (g.phase === 'vote' && p.ok && m.ok !== stage) { // 投票したら箱まで歩いて戻る
+        m.ok = stage; if (!first) { move([cx + (to[0] < cx ? -1 : 1) * (24 + (i % 3) * 16), cy + 10 + (i % 3) * 7]); clearTimeout(m.b); m.b = setTimeout(() => { m.busy = false; if (R && pub?.phase === 'vote') move(m.home); }, 1500); m.busy = true; }
+      }
+      m.home = to; if (!m.busy || g.phase !== 'vote') { m.busy = false; move(to); }
+    }
+    const v = victims.includes(p.id);
+    if (v && m.v !== stage) { m.v = stage; setTimeout(() => el.classList.add('gone'), first ? 0 : 2400); }
+    if (p.alive) el.classList.remove('gone');
+    const can = !inside && picking && q.targets.includes(p.id);
+    el.classList.toggle('pickable', can); el.classList.toggle('chosen', sel.includes(p.id) && !inside);
+    if (can) { el.dataset.a = 'sel'; el.dataset.v = p.id; } else { delete el.dataset.a; }
+    el.classList.toggle('done', !inside && g.phase === 'vote' && p.ok);
+  }
+  // 話した人の頭上に吹き出し
+  const c = g.chat.at(-1), key = c ? c.c + c.t : '';
+  if (c && key !== folk.chat && out) {
+    const p = g.players.find(p => p.color === c.c && p.name === c.n), m = p && men.get(p.id);
+    if (m && here.includes(p)) {
+      $('folk').querySelectorAll('.say').forEach(x => x.remove()); const s = document.createElement('div'); s.className = 'say'; s.style.cssText = talkCss(c.c); s.textContent = c.t.length > 22 ? c.t.slice(0, 21) + '…' : c.t;
+      m.el.append(s); { const x = +m.at.split(',')[0], sw = s.offsetWidth; s.style.left = `${Math.max(4 - x, Math.min(W - 4 - sw - x, -sw / 2))}px`; } // 画面からはみ出さない
+      m.el.classList.add('talk'); m.el.style.zIndex = folk.z = (folk.z || 2000) + 1; clearTimeout(m.s);
+      m.s = setTimeout(() => { s.remove(); m.el.classList.remove('talk'); m.el.style.zIndex = Math.round(+m.at.split(',')[1]); }, 4500);
+    }
+  }
+  folk.chat = key;
+}
+new ResizeObserver(() => { if (R && pub && folk.w !== $('yard').clientWidth) { folk.w = $('yard').clientWidth; render(); } }).observe($('yard'));
 
 function panel(g, q, me, host) {
   const big = t => `<div class="big">${t}</div>`, go = (t, a, off) => `<button class="go" data-a="${a}" ${off ? 'disabled' : ''}>${t}</button>`;
@@ -1311,16 +1425,16 @@ function panel(g, q, me, host) {
   const s = sel.map(nameOf);
   switch (q.need) {
     case 'ready': {
-      if (g.phase === 'role') return big('役職を確認') + go(q.ready ? '待っています' : '確認した', 'ready', q.ready || !flipped) + wait;
+      if (g.phase === 'role') return big('役職を確認') + (q.ready || flipped ? go(q.ready ? '待っています' : '確認した', 'ready', q.ready) : go('役職を見る', 'flip')) + wait;
       if (g.phase === 'day') return top + `<button class="go" data-a="${q.ready ? 'unready' : 'ready'}">${q.ready ? 'まだ話す' : g.set.noFirst && g.day === 1 ? '夜へ' : '投票に進む'}</button>` + wait;
       if (g.phase === 'exec') return top + go(q.ready ? '待っています' : '夜へ', 'ready', q.ready);
       return big('村は眠っている') + go(q.ready ? '待っています' : '眠る', 'ready', q.ready) + wait;
     }
     case 'vote': return big(q.vote ? `${nameOf(q.vote)} に投票済み` : '誰を処刑する？') + go(s[0] ? `${s[0]} に投票` : '家を選ぶ', 'do', !s[0] || sel[0] === q.vote) + wait;
-    case 'pair': case 'cupid': return q.done ? big(q.need === 'pair' ? esc(q.notes.at(-1)?.t || '') : '恋人を結んだ') + wait : big(q.need === 'pair' ? '調べる2人を選ぶ' : '恋人を2人選ぶ') + go(s.length === 2 ? `${s.join(' と ')}` : `あと${2 - s.length}人`, 'do', s.length < 2 || (q.need === 'cupid' && !flipped)) + wait;
+    case 'pair': case 'cupid': return q.done ? big(q.need === 'pair' ? withNames(q.notes.at(-1)?.t || '') : '恋人を結んだ') + wait : big(q.need === 'pair' ? '調べる2人を選ぶ' : '恋人を2人選ぶ') + go(s.length === 2 ? `${s.join(' と ')}` : `あと${2 - s.length}人`, 'do', s.length < 2 || (q.need === 'cupid' && !flipped)) + wait;
     case 'attack': return big(q.act ? `${nameOf(q.act)} を狙う` : '誰を襲う？') + go(s[0] ? `${s[0]} を襲う` : '家を選ぶ', 'do', !s[0] || sel[0] === q.act) + wait;
     case 'kill': return q.done ? big(q.act ? `${nameOf(q.act)} を消す` : '見送った') + wait : big('誰を消す？') + go(s[0] ? `${s[0]} を消す` : '家を選ぶ', 'do', !s[0]) + '<button class="ghost" style="width:100%" data-a="skip">見送る</button>' + wait;
-    case 'seer': return q.done ? big(esc(q.notes.at(-1)?.t || '')) + wait : big('誰を占う？') + go(s[0] ? `${s[0]} を占う` : '家を選ぶ', 'do', !s[0]) + wait;
+    case 'seer': return q.done ? big(withNames(q.notes.at(-1)?.t || '')) + wait : big('誰を占う？') + go(s[0] ? `${s[0]} を占う` : '家を選ぶ', 'do', !s[0]) + wait;
     case 'guard': return q.done ? big(`${nameOf(q.act)} を守っている`) + wait : big('誰を守る？') + go(s[0] ? `${s[0]} を守る` : '家を選ぶ', 'do', !s[0]) + wait;
     case 'shoot': return big('誰を撃つ？') + go(s[0] ? `${s[0]} を撃つ` : '家を選ぶ', 'do', !s[0]) + '<button class="ghost" style="width:100%" data-a="skip">撃たない</button>';
   }
@@ -1341,7 +1455,7 @@ function settings(g, host) {
   return `<div class="box"><h2>役職</h2><div class="seg">${seg}</div>${teams}</div><div class="box"><h2>ルール</h2>${pickr('talk', '議論', sec([60, 120, 180, 300, 420, 600]))}${pickr('vote', '投票', sec([30, 60, 90, 120]))}${pickr('night', '夜', sec([30, 60, 90, 120]))}${pickr('tie', '同票', [['run', '決選投票'], ['random', 'ランダム'], ['none', '処刑なし']])}${pickr('first', '初日の占い', [['white', 'おまかせ1人'], ['none', 'なし']])}${sw('noFirst', '初日の処刑なし')}${sw('reguard', '騎士の連続護衛')}${sw('reveal', '死亡時に役職を公開')}${sw('grave', '墓場で全役職を公開')}${sw('cpuTalk', 'CPUの会話')}</div>`;
 }
 
-const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${dev ? location.search : '?v=10'}#${R.code}`;
+const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${dev ? location.search : '?v=11'}#${R.code}`;
 function invite() {
   const el = $('qr'); if (!el || el.firstChild) return;
   try { const q = qrcode(0, 'M'); q.addData(roomUrl()); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); } catch {}
@@ -1367,6 +1481,7 @@ function sounds(g) {
     const d = shot ? .9 : 0;
     if (g.phase === 'role') Sound.play('reveal');
     if (g.phase === 'night') Sound.play('howl', d);
+    if (g.phase === 'day' || g.phase === 'night') Sound.play('steps', .3);
     if (g.phase === 'day') { Sound.play('morning', d); if (g.morning?.dead.length) Sound.play('dead', d + 1.6); else if (g.day > 1) Sound.play('safe', d + 1.6); }
     if (g.phase === 'vote') Sound.play('vote');
     if (g.phase === 'exec') Sound.play(g.exec ? 'exec' : 'spare');
