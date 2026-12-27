@@ -48,6 +48,9 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
 .row{display:flex;gap:10px;align-items:center}
 #code{text-transform:uppercase;letter-spacing:.2em;font-weight:900}
 #msg{min-height:1.5em;text-align:center;font-weight:700}
+.snd{width:44px;height:44px;padding:10px;border-radius:50%;background:#0b181b99;color:#f1e6cc;display:block}.snd svg{width:24px;height:24px;display:block}
+.poster .snd{position:absolute;right:16px;top:calc(16px + env(safe-area-inset-top))}
+.tr{display:flex;align-items:center;gap:10px}
 /* 村 */
 #village{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:12px 6px;margin-top:-34px;position:relative}
 .h{background:none;padding:0;border-radius:14px;display:flex;flex-direction:column;justify-content:flex-start;text-align:center;font-size:14px;line-height:1.3;position:relative}
@@ -100,6 +103,16 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
 #invite .big{font-size:30px;letter-spacing:.08em}
 .tags{display:flex;flex-wrap:wrap;gap:4px 14px;font-weight:700}
 #hostbar{margin-top:16px}
+#result{border:0;padding:0;width:min(360px,calc(100vw - 40px));max-height:86dvh;border-radius:26px;background:#f1e6cc;color:#2a1512;text-align:center;overflow:hidden auto;animation:pop .45s cubic-bezier(.2,1.5,.4,1)}
+#result.lose{background:#3a0d10;color:#ffe3cf}#result::backdrop{background:#0a0f11c9}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+#result .art{display:block;width:100%;height:auto}
+#result .in2{padding:6px 22px 22px}
+#result h2{font-size:clamp(46px,15vw,62px);margin:0 0 6px}
+#result .sum{font-weight:900;font-size:18px}
+#result .who{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,76px));justify-content:center;gap:8px;margin:14px 0 18px;font-size:14px;line-height:1.25}
+#result .who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#result .who small{font-size:13px}
+#result button{width:100%;margin-top:8px;background:#2a151222}#result.lose button{background:#ffe3cf26}#result .go{background:#d5402b;color:#fff}
 #net{position:fixed;left:50%;translate:-50% 0;bottom:calc(14px + env(safe-area-inset-bottom));background:var(--ink);color:var(--ground);padding:10px 18px;border-radius:24px;font-weight:900;z-index:9;white-space:nowrap}
 #log p{margin:0;padding:6px 0;border-top:1.5px solid var(--line)}#log p:first-child{border:0}
 </style>
@@ -121,6 +134,7 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
       <path d="M0 392Q100 372 200 388T400 384V420H0Z" fill="#0b181b"/>
     </svg>
     <h1>ウソつき村<br>の夜</h1>
+    <button type="button" class="snd" data-snd></button>
   </div>
   <form id="enter" autocomplete="off">
     <input id="name" maxlength="10" placeholder="名前" aria-label="名前" required>
@@ -133,10 +147,10 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
 <div id="room" hidden>
   <header id="sky">
     <svg class="bg" viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <circle cx="228" cy="60" r="40" fill="var(--moon)" opacity=".9"/>
+      <circle cx="196" cy="56" r="34" fill="var(--moon)" opacity=".9"/>
       <path d="M0 110Q70 70 150 96T310 84T400 104V150H0Z" fill="var(--hill)"/><path d="M0 132Q110 112 210 128T400 122V150H0Z" fill="var(--hill2)"/>
     </svg>
-    <div class="in"><div><h1 id="title"></h1><div id="subtitle" style="font-weight:700"></div></div><div id="timer" class="big" role="timer"></div></div>
+    <div class="in"><div><h1 id="title"></h1><div id="subtitle" style="font-weight:700"></div></div><div class="tr"><div id="timer" class="big" role="timer"></div><button type="button" class="snd" data-snd></button></div></div>
   </header>
   <main>
     <div id="village"></div>
@@ -154,6 +168,7 @@ main{max-width:1040px;margin:auto;padding:0 max(16px,env(safe-area-inset-right))
       </div>
     </div>
   </main>
+  <dialog id="result" aria-labelledby="rt"></dialog>
 </div>
 <div id="net" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" integrity="sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W" crossorigin="anonymous"></script>
@@ -171,17 +186,13 @@ const ROLES = {
   nekomata: { n: '猫又', t: 'v', d: '死ぬとき1人を道連れにする', max: 2 },
   mayor: { n: '村長', t: 'v', d: '投票が2票になる', max: 1 },
   baker: { n: 'パン屋', t: 'v', d: '生きている間、毎朝パンが届く', max: 1 },
-  sage: { n: '賢者', t: 'v', d: '夜、のぞいた相手の役職がまるごとわかる', max: 1 },
   apprentice: { n: '見習い占い師', t: 'v', d: '師匠の占い師が倒れたら出番', max: 1 },
   detective: { n: '探偵', t: 'v', d: '夜、2人が仲間同士か推理する', max: 1 },
-  doctor: { n: '医者', t: 'v', d: '夜、だれかを看病して守る。自分でもいい', max: 1 },
   samurai: { n: '侍', t: 'v', d: '夜、1人の用心棒になる。人狼が来たら相打ち', max: 1 },
   assassin: { n: '暗殺者', t: 'v', d: '一度きり、夜の闇で1人を仕留める', max: 1 },
   elder: { n: '長老', t: 'v', d: 'しぶとい。最初の襲撃では倒れない', max: 1 },
-  tough: { n: 'タフガイ', t: 'v', d: '襲われてもすぐには倒れず、翌晩に力尽きる', max: 1 },
   prince: { n: 'プリンス', t: 'v', d: '処刑台に上がると正体を明かし、一度だけ助かる', max: 1 },
   sick: { n: '病人', t: 'v', d: '食べた人狼はおなかを壊し、翌晩動けない', max: 1 },
-  twin: { n: '双子', t: 'v', d: '相方がだれか知っている。倒れるのも同時', max: 2 },
   saint: { n: '聖痕者', t: 'v', d: '村人であることが最初から全員に知られている', max: 1 },
   lycan: { n: '狼憑き', t: 'v', d: 'ただの村人なのに、占いでは人狼に見える', max: 1 },
   cursed: { n: '呪われた者', t: 'v', d: 'かまれたら倒れずに人狼へ変わる', max: 1 },
@@ -190,18 +201,16 @@ const ROLES = {
   cursedwolf: { n: '呪狼', t: 'w', d: '自分を占った者に呪いを返す人狼', max: 1 },
   madman: { n: '狂人', t: 'w', d: '人狼が勝てば勝ち', max: 3 },
   fanatic: { n: '狂信者', t: 'w', d: '人狼を知っている狂人', max: 2 },
-  whisper: { n: '囁き狂人', t: 'w', d: '夜、人狼たちの相談に加われる狂人', max: 1 },
   fox: { n: '妖狐', t: 'f', d: '最後まで生き残れば勝ち。占われると死ぬ', max: 2 },
   immoral: { n: '背徳者', t: 'f', d: '妖狐を知っている。妖狐が勝てば勝ち', max: 2 },
   jester: { n: 'てるてる', t: 's', d: '処刑されたら勝ち', max: 1 },
   cupid: { n: 'キューピッド', t: 's', d: '恋人を2人選ぶ。恋人が生き残れば勝ち', max: 1 },
-  suitor: { n: '求愛者', t: 's', d: '最初にひと目ぼれした相手と恋人になる', max: 1 },
   bat: { n: 'こうもり', t: 's', d: 'だれの味方でもない。生き延びたら勝ち', max: 1 },
   tanner: { n: '皮なめし職人', t: 's', d: 'だれの味方でもない。命を落としていたら勝ち', max: 1 },
 };
 const MAXP = 20, MINP = 4;
 const WOLVES = ['wolf', 'bigwolf', 'cursedwolf'], FOXES = ['fox'];
-const isWolf = r => WOLVES.includes(r), isFox = r => FOXES.includes(r), pack = r => isWolf(r) || r === 'whisper';
+const isWolf = r => WOLVES.includes(r), isFox = r => FOXES.includes(r);
 const wolfN = n => n < 7 ? 1 : n < 12 ? 2 : n < 17 ? 3 : 4;
 // 毎回ちがう配役
 function chaos(n) {
@@ -212,12 +221,12 @@ function chaos(n) {
     for (const r of any(isWolf)) if (w && r !== 'wolf' && Math.random() < .6) { add(r); w--; }
     if (w) add('wolf', w);
     left -= Math.floor(n / 6);
-    add(pick(['seer', 'seer', 'sage', 'detective']));
+    add(pick(['seer', 'seer', 'detective']));
     const cap = { s: Math.ceil(n / 6), w: Math.ceil(n / 7), f: n >= 8 ? 1 : 0, v: 99 };
     for (const r of any(r => ROLES[r].max && !isWolf(r) && !['immoral', 'mason'].includes(r))) {
-      const k = r === 'twin' ? 2 : 1, t = ROLES[r].t;
-      if (c[r] || left < k || !cap[t] || (r === 'apprentice' && !c.seer) || (r === 'suitor' && c.cupid) || (r === 'cupid' && c.suitor)) continue;
-      cap[t]--; add(r, k);
+      const t = ROLES[r].t;
+      if (c[r] || left < 1 || !cap[t] || (r === 'apprentice' && !c.seer)) continue;
+      cap[t]--; add(r);
     }
     if (!setupError(n, c)) return c;
   }
@@ -260,9 +269,7 @@ function setupError(n, c) {
   if (!w) return '人狼がいない';
   if (w >= n - w - f) return '人狼が多すぎる';
   if (c.mason === 1) return '共有者は2人から';
-  if (c.twin === 1) return '双子は2人';
   if (c.apprentice && !c.seer) return '見習いには占い師が必要';
-  if (c.cupid && c.suitor) return 'キューピッドと求愛者は片方だけ';
   if (c.immoral && !f) return '背徳者には妖狐が必要';
   return '';
 }
@@ -274,7 +281,7 @@ function newGame(code, hostId) {
     acts: {}, ready: {}, votes: {}, notes: {}, log: [], chat: { day: [], wolf: [], mason: [], dead: [] },
     lovers: [], hunterQ: [], guardLast: {}, seen: [], morning: null, tally: null, run: null, win: null, lastExec: null,
     divs: {}, meds: {}, fake: {}, tk: newTalk(),
-    used: {}, open: {}, tough: {}, sickDay: 0, pardon: null,
+    used: {}, open: {}, sickDay: 0, pardon: null,
   };
 }
 const P = (G, id) => G.players.find(p => p.id === id);
@@ -295,8 +302,8 @@ function refreshRoles(G, reroll) {
   G.set.cn = n; G.set.roles = preset(G.set.mode, n);
 }
 
-const FIRST = { cupid: 'cupid', suitor: 'suit' };
-const NIGHT = { seer: 'seer', sage: 'seer', guard: 'guard', doctor: 'guard', samurai: 'guard', detective: 'pair', assassin: 'kill' };
+const FIRST = { cupid: 'cupid' };
+const NIGHT = { seer: 'seer', guard: 'guard', samurai: 'guard', detective: 'pair', assassin: 'kill' };
 // その人が今やること
 function need(G, p) {
   if (!p) return null;
@@ -317,9 +324,9 @@ function targets(G, p) {
   switch (need(G, p)) {
     case 'cupid': return al;
     case 'vote': return (G.run || al).filter(i => i !== p.id);
-    case 'attack': return al.filter(i => !pack(P(G, i).role));
-    case 'guard': return (p.role === 'doctor' ? al : others).filter(i => G.set.reguard || G.guardLast[p.id] !== i);
-    case 'seer': case 'shoot': case 'pair': case 'kill': case 'suit': return others;
+    case 'attack': return al.filter(i => !isWolf(P(G, i).role));
+    case 'guard': return others.filter(i => G.set.reguard || G.guardLast[p.id] !== i);
+    case 'seer': case 'shoot': case 'pair': case 'kill': return others;
   }
   return [];
 }
@@ -382,17 +389,11 @@ function act(G, id, a, now) {
         return;
       }
       if (!ok.includes(tg)) return;
-      if (k === 'suit') {
-        if (id in G.acts) return;
-        G.acts[id] = tg; G.lovers = [id, tg];
-        note(G, id, `${P(G, tg).name} と恋人になった`); note(G, tg, `${p.name} と恋人になった`);
-        return;
-      }
       if (k === 'seer') {
         if (id in G.acts) return;
-        const r = P(G, tg).role, sage = p.role === 'sage';
-        (G.divs[id] ||= []).push({ id: tg, wolf: sage ? isWolf(r) : seerSees(r) });
-        note(G, id, `${P(G, tg).name} は ${sage ? ROLES[r].n : seerSees(r) ? '人狼' : '人狼ではない'}`);
+        const wolf = seerSees(P(G, tg).role);
+        (G.divs[id] ||= []).push({ id: tg, wolf });
+        note(G, id, `${P(G, tg).name} は ${wolf ? '人狼' : '人狼ではない'}`);
       }
       G.acts[id] = tg;
       return;
@@ -406,7 +407,7 @@ function act(G, id, a, now) {
       if (s.role) {
         const [r, k] = s.role; if (!ROLES[r]?.max) return;
         G.set.mode = 'free';
-        const v = Math.min(ROLES[r].max, Math.max(0, (G.set.roles[r] || 0) + k * (r === 'twin' ? 2 : 1)));
+        const v = Math.min(ROLES[r].max, Math.max(0, (G.set.roles[r] || 0) + k));
         if (v) G.set.roles[r] = v; else delete G.set.roles[r];
       } else Object.assign(G.set, s);
       refreshRoles(G, !!s.mode);
@@ -433,7 +434,7 @@ function chatChannel(G, p) {
   if (!p) return null;
   if (G.phase === 'lobby' || G.phase === 'over') return 'day';
   if (!p.alive) return 'dead';
-  if (G.phase === 'night') return pack(p.role) ? 'wolf' : p.role === 'mason' ? 'mason' : null;
+  if (G.phase === 'night') return isWolf(p.role) ? 'wolf' : p.role === 'mason' ? 'mason' : null;
   return 'day';
 }
 
@@ -474,7 +475,6 @@ function kill(G, id, how, list) {
     if (how === 'exec') { const q = pick(alive(G)); if (q) kill(G, q.id, 'curse', list); }
     if (how === 'attack') { const q = pick(alive(G).filter(q => isWolf(q.role))); if (q) kill(G, q.id, 'curse', list); }
   }
-  if (p.role === 'twin') for (const q of alive(G).filter(q => q.role === 'twin')) kill(G, q.id, 'love', list);
   if (G.lovers.includes(id)) kill(G, G.lovers.find(i => i !== id), 'love', list);
   if (isFox(p.role) && !alive(G).some(q => isFox(q.role)))
     for (const q of alive(G).filter(q => q.role === 'immoral')) kill(G, q.id, 'follow', list);
@@ -567,15 +567,13 @@ function advance(G, now) {
     }
     case 'night': {
       const by = (...r) => alive(G).filter(p => r.includes(p.role) && G.acts[p.id]);
-      const wolves = alive(G).filter(p => isWolf(p.role)), guards = by('guard', 'doctor', 'samurai'), guarded = guards.map(p => G.acts[p.id]);
+      const wolves = alive(G).filter(p => isWolf(p.role)), guards = by('guard', 'samurai'), guarded = guards.map(p => G.acts[p.id]);
       const c = {};
       for (const w of wolves) if (G.acts[w.id]) c[G.acts[w.id]] = (c[G.acts[w.id]] || 0) + 1;
       const top = Math.max(0, ...Object.values(c)), prey = top ? pick(Object.keys(c).filter(i => c[i] === top)) : null;
-      const divined = by('seer', 'sage').map(p => [p.id, G.acts[p.id], P(G, G.acts[p.id]).role]), killers = by('assassin').map(p => [p.id, G.acts[p.id]]);
-      const late = Object.keys(G.tough); G.tough = {};
+      const divined = by('seer').map(p => [p.id, G.acts[p.id], P(G, G.acts[p.id]).role]), killers = by('assassin').map(p => [p.id, G.acts[p.id]]);
       G.guardLast = Object.fromEntries(guards.map(p => [p.id, G.acts[p.id]]));
       const list = [];
-      for (const i of late) kill(G, i, 'late', list);
       const t = prey && P(G, prey);
       if (t?.alive) {
         const sam = guards.find(p => p.role === 'samurai' && G.acts[p.id] === prey), r = t.role;
@@ -584,7 +582,6 @@ function advance(G, now) {
         } else if (isFox(r)) { /* 効かない */ }
         else if (r === 'elder' && !G.used[prey]) { G.used[prey] = 1; note(G, prey, '襲撃に耐えた'); }
         else if (r === 'cursed') { t.role = 'wolf'; delete G.tk.plan[prey]; note(G, prey, '人狼になった'); for (const w of wolves) note(G, w.id, `${t.name} が人狼になった`); }
-        else if (r === 'tough') { G.tough[prey] = 1; note(G, prey, '深手を負った。次の夜に死ぬ'); }
         else {
           if (r === 'sick') G.sickDay = G.day + 1;
           kill(G, prey, 'attack', list);
@@ -665,13 +662,11 @@ function privView(G, id) {
   const p = P(G, id);
   if (!p) return null;
   const mates = {}, see = f => G.players.filter(q => q !== p && q.role && f(q)).forEach(q => { mates[q.id] = q.role; });
-  if (pack(p.role)) see(q => pack(q.role));
-  if (p.role === 'fanatic') see(q => isWolf(q.role));
-  if (p.role === 'twin') see(q => q.role === 'twin');
+  if (isWolf(p.role) || p.role === 'fanatic') see(q => isWolf(q.role));
   if (p.role === 'mason') see(q => q.role === 'mason');
   if (p.role === 'immoral') see(q => isFox(q.role));
   if (!p.alive && !p.spec && G.set.grave) see(() => true);
-  const wolf = pack(p.role), ch = chatChannel(G, p);
+  const wolf = isWolf(p.role), ch = chatChannel(G, p);
   return {
     role: p.role, mates, notes: G.notes[id] || [], need: need(G, p), targets: targets(G, p), done: done(G, p),
     act: G.acts[id] ?? null, vote: G.votes[id] ?? null, ready: !!G.ready[id],
@@ -738,10 +733,9 @@ function suspect(G, p, cands) {
     s += Math.max(-1.5, Math.min(1.8, (T.heat[t] || 0) * .6));
     if (S.includes(t)) s += S.length > 1 ? .8 : -1.5;
     if (!isWolf(p.role) && T.claims.some(c => c.by === t && c.id === p.id && c.wolf)) s += 5;
-    if (p.role === 'seer' || p.role === 'sage') { if (S.includes(t)) s += 4; for (const d of my) if (d.id === t) s += d.wolf ? 9 : -9; }
-    if ((pack(p.role) || p.role === 'fanatic') && isWolf(q.role) || pack(p.role) && pack(q.role)) s -= 9;
+    if (p.role === 'seer') { if (S.includes(t)) s += 4; for (const d of my) if (d.id === t) s += d.wolf ? 9 : -9; }
+    if ((isWolf(p.role) || p.role === 'fanatic') && isWolf(q.role)) s -= 9;
     if (G.open[t]) s -= 6;
-    if (p.role === 'twin' && q.role === 'twin') s -= 9;
     if ((p.role === 'mason' && q.role === 'mason') || (p.role === 'immoral' && isFox(q.role))) s -= 9;
     if (G.lovers.includes(p.id) && G.lovers.includes(t)) s -= 9;
     return s;
@@ -773,7 +767,7 @@ function hear(G, p, text, now) {
 }
 // 名乗り出るかどうかの予定
 function plan(G, p) {
-  const r = Math.random(), real = p.role === 'seer' || p.role === 'sage', as = real ? 'seer' : p.role === 'medium' ? 'medium' : ['madman', 'fanatic', 'whisper'].includes(p.role) && r < .55 ? 'seer' : isWolf(p.role) && r < .15 ? 'seer' : null;
+  const r = Math.random(), real = p.role === 'seer', as = real ? 'seer' : p.role === 'medium' ? 'medium' : ['madman', 'fanatic'].includes(p.role) && r < .55 ? 'seer' : isWolf(p.role) && r < .15 ? 'seer' : null;
   G.tk.plan[p.id] = as && { as, day: as === 'medium' ? 2 : Math.random() < .55 ? 1 : 2, fake: !real && as !== p.role };
 }
 // 結果の発表。発言したら true
@@ -785,7 +779,7 @@ function report(G, p) {
     pl.last = G.day;
     if (G.day > 1 || G.set.first === 'white') {
       const past = (G.fake[p.id] ||= []), c = alive(G).filter(q => q !== p && !past.some(d => d.id === q.id));
-      const wolf = G.day > 1 && Math.random() < .4, t = pick(wolf && (pack(p.role) || p.role === 'fanatic') ? c.filter(q => !isWolf(q.role)) : c);
+      const wolf = G.day > 1 && Math.random() < .4, t = pick(wolf && (isWolf(p.role) || p.role === 'fanatic') ? c.filter(q => !isWolf(q.role)) : c);
       if (t) past.push({ id: t.id, wolf });
     }
   }
@@ -811,7 +805,7 @@ function chatter(G, now) {
     if (G.phase === 'over') shuffle(G.players.filter(p => p.bot)).slice(0, 3).forEach((p, i) => later(G, p, 'gg', {}, now + 1500 + i * 1600));
     if (G.phase === 'vote' && G.run) b.filter(p => G.run.includes(p.id)).slice(0, 2).forEach((p, i) => later(G, p, 'plead', {}, now + 800 + i * 1500));
     if (G.phase === 'night') {
-      const w = b.filter(p => isWolf(p.role))[0], hum = alive(G).some(p => pack(p.role) && !p.bot);
+      const w = b.filter(p => isWolf(p.role))[0], hum = alive(G).some(p => isWolf(p.role) && !p.bot);
       if (w && G.sickDay !== G.day && hum) later(G, w, 'hunt', { x: prey(G, w) }, now + 2000);
     }
     if (['day', 'night', 'exec'].includes(G.phase)) for (const p of G.players.filter(p => p.bot && !p.alive && !T.told['d' + p.id])) { T.told['d' + p.id] = 1; if (Math.random() < .6) later(G, p, 'dead', {}, now + 2500 + Math.random() * 4000); }
@@ -851,10 +845,152 @@ function chatter(G, now) {
 }
 // 人狼CPUの獲物。名乗り出た占い師を狙いやすい
 function prey(G, w) {
-  const c = alive(G).filter(q => !pack(q.role)), s = c.filter(q => seers(G).includes(q.id));
+  const c = alive(G).filter(q => !isWolf(q.role)), s = c.filter(q => seers(G).includes(q.id));
   const from = s.length && hash('a' + G.round + G.day) % 2 ? s : c;
   return from[hash('p' + G.round + G.day + G.code) % from.length].id;
 }
+</script>
+<script>
+// BGMと効果音。録音素材は使わず、すべてその場で合成している自作の音。
+function makeSynth(ctx, dest) {
+  const hz = n => 146.83 * 2 ** (n / 12); // n = Dからの半音
+  const master = ctx.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 5; master.connect(dest);
+  const se = ctx.createGain(); se.gain.value = .9; se.connect(master);
+  const len = Math.floor(ctx.sampleRate * 2.4), ir = ctx.createBuffer(2, len, ctx.sampleRate), noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
+  { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const rev = ctx.createConvolver(); rev.buffer = ir; const wet = ctx.createGain(); wet.gain.value = .5; rev.connect(wet); wet.connect(master);
+
+  // 音1つ: 波形・高さ・長さ・音量・立ち上がり・フィルター・残響
+  function tone(out, t, f, dur, v, { type = 'sine', a = .005, to, lp, q = 1, wetv = .3, det = 0, vib } = {}) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.detune.value = det;
+    o.frequency.setValueAtTime(f, t); if (to) for (const [dt, ff] of to) o.frequency.exponentialRampToValueAtTime(ff, t + dt);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let n = o; if (lp) { const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = lp; l.Q.value = q; o.connect(l); n = l; }
+    if (vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = vib[0]; lg.gain.value = vib[1]; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + .05); }
+    n.connect(g); g.connect(out); if (wetv) { const w = ctx.createGain(); w.gain.value = wetv; g.connect(w); w.connect(out.wet || rev); }
+    o.start(t); o.stop(t + dur + .05);
+  }
+  function hiss(out, t, dur, v, { type = 'bandpass', f = 1000, to, q = 1, a = .002, wetv = .2 } = {}) {
+    const s = ctx.createBufferSource(), l = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; s.loop = true; l.type = type; l.Q.value = q;
+    l.frequency.setValueAtTime(f, t); if (to) l.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(l); l.connect(g); g.connect(out); if (wetv) { const w = ctx.createGain(); w.gain.value = wetv; g.connect(w); w.connect(out.wet || rev); }
+    s.start(t, Math.random()); s.stop(t + dur + .05);
+  }
+  const bell = (o, t, n, v) => { tone(o, t, hz(n), 2.6, v, { wetv: .6 }); tone(o, t, hz(n) * 2.76, 1.1, v * .35, { wetv: .5 }); tone(o, t, hz(n) * 5.4, .4, v * .15); };
+  const box = (o, t, n, v) => { tone(o, t, hz(n), 1.4, v, { type: 'triangle', wetv: .5, det: Math.random() * 14 - 7 }); tone(o, t, hz(n) * 4, .25, v * .3); };
+  const pluck = (o, t, n, v) => tone(o, t, hz(n), .38, v, { type: 'sawtooth', lp: 900, q: 4, wetv: .25 });
+  const bass = (o, t, n, v, d = .5) => { tone(o, t, hz(n), d, v, { type: 'triangle', wetv: .05 }); tone(o, t, hz(n) * 2, d * .5, v * .4, { type: 'square', lp: 400, wetv: 0 }); };
+  const pad = (o, t, n, v, d) => { for (const det of [-9, 8]) tone(o, t, hz(n), d, v, { type: 'sawtooth', a: d * .4, lp: 420, wetv: .5, det }); };
+  const heart = (o, t, v) => { for (const [d, k] of [[0, 1], [.24, .7]]) { tone(o, t + d, 150, .26, v * k, { type: 'triangle', to: [[.12, 58]], wetv: .05 }); hiss(o, t + d, .04, v * k * .25, { f: 300, q: 1, wetv: 0 }); } };
+  const tick = (o, t, v, f = 3800) => hiss(o, t, .05, v, { f, q: 6, wetv: .15 });
+  const wind = (o, t, v, d) => hiss(o, t, d, v, { f: 260 + Math.random() * 200, to: 420 + Math.random() * 380, q: 2.5, a: d * .5, wetv: .3 });
+
+  // 曲: step(o, i, t, d) i=16分の通し番号, d=1ステップの秒
+  const _ = null, chance = p => Math.random() < p;
+  const TRACKS = {
+    // 村はずれのオルゴール
+    lobby: { bpm: 66, vol: .9, step(o, i, t, d) {
+      const A = [12, _, 15, _, 19, _, 18, _, 15, _, _, _, 13, _, _, _], B = [12, _, 14, _, 15, _, 20, _, 19, _, _, _, _, _, 6, _], C = [10, _, 13, _, 17, _, 16, _, 13, _, _, _, 11, _, _, _], E = [12, _, 8, _, 7, _, _, _, 6, _, 7, _, _, _, _, _];
+      const bar = (i >> 4) % 8, s = i % 16, n = [A, B, A, C, A, B, C, E][bar][s];
+      if (n !== _) box(o, t, n + 12, .16);
+      if (s === 0) { const r = [0, 0, -4, -2, 0, -4, -2, -5][bar]; bass(o, t, r - 12, .22, d * 9); pad(o, t, r, .035, d * 17); pad(o, t, r + 3, .025, d * 17); }
+      if (s === 8 && chance(.5)) wind(o, t, .1, 4);
+    } },
+    // 夜: 低い唸り、心音、遠くの鐘
+    night: { bpm: 54, vol: 1, step(o, i, t, d) {
+      const bar = (i >> 4) % 6, s = i % 16;
+      if (s === 0) { const r = [0, 0, 1, 0, -1, -2][bar]; pad(o, t, r - 12, .09, d * 18); pad(o, t, r - 5, .035, d * 18); if (bar % 2) pad(o, t, r + 6, .022, d * 18); wind(o, t, .16, 5); }
+      if (s === 0 || s === 8) heart(o, t, .42);
+      const n = { 4: [12, _, 13, _, 18, _], 10: [_, 18, _, 11, _, 13], 13: [7, _, _, 6, _, _] }[s]?.[bar];
+      if (n != null) bell(o, t, n + 12, .075);
+      if (s === 6 && chance(.2)) tone(o, t, hz(36 + pick([0, 1, 6])), 1.6, .03, { to: [[1.4, hz(35)]], wetv: .8 });
+    } },
+    // 昼: 忍び足のピチカート
+    day: { bpm: 88, vol: 1, step(o, i, t, d) {
+      const bar = (i >> 4) % 8, s = i % 16, r = [0, 0, 5, 0, -4, -2, 1, 0][bar];
+      const w = { 0: 0, 4: 7, 8: 6, 12: 3, 14: 1 }[s]; if (w != null) bass(o, t, r + w - 12, .24, .32);
+      const m = [[_, _, 12, _, _, 15, _, _, 13, _, _, 12, _, _, _, _], [_, _, 18, _, _, 19, _, _, 15, _, 12, _, _, _, 11, _]][bar % 2][s];
+      if (m != null && (bar < 6 || chance(.6))) pluck(o, t, r + m, .15);
+      if (s % 4 === 2) tick(o, t, .1); if (s % 8 === 4) tick(o, t, .16, 1500);
+      if (s === 0 && bar % 4 === 3) box(o, t, 30, .06);
+      if (s === 0 && bar % 2 === 0) pad(o, t, r, .022, d * 30);
+    } },
+    // 投票・処刑: 追い詰める刻み
+    vote: { bpm: 116, vol: .8, step(o, i, t, d) {
+      const bar = (i >> 4) % 8, s = i % 16, r = [0, 0, 1, 1, -2, -2, 0, 6][bar];
+      if (s % 2 === 0) pluck(o, t, r + [0, 3, 6, 3, 1, 3, 7, 6][s / 2], s % 8 ? .09 : .15);
+      if (s % 8 === 0) { bass(o, t, r - 12, .3, .4); tone(o, t, 95, .3, .4, { to: [[.14, 45]], wetv: .1 }); }
+      if (s % 4 === 2) tick(o, t, .13, 5200);
+      if (s === 0) { pad(o, t, r, .035, d * 17); pad(o, t, r + 6, .02, d * 17); }
+      if (bar === 7 && s >= 8) hiss(o, t, .09, .05 + (s - 8) * .015, { f: 900, q: 1 });
+    } },
+  };
+  TRACKS.over = TRACKS.lobby;
+
+  const S = se, chordHit = (t, ns, v, d, type = 'triangle') => ns.forEach((n, k) => tone(S, t + k * .012, hz(n), d, v, { type, wetv: .5 }));
+  const SE = {
+    tap: t => tone(S, t, 620, .08, .5, { type: 'triangle', to: [[.05, 300]], wetv: .1 }),
+    select: t => { tone(S, t, 440, .09, .3, { type: 'triangle', wetv: .2 }); tone(S, t + .06, 622, .12, .28, { type: 'triangle', wetv: .3 }); },
+    confirm: t => { tone(S, t, 130, .3, .5, { to: [[.12, 60]], wetv: .2 }); bell(S, t + .03, 12, .12); },
+    chat: t => tone(S, t, 760, .11, .35, { to: [[.05, 980]], wetv: .15 }),
+    knock: t => { for (const d of [0, .16]) { hiss(S, t + d, .07, .5, { f: 420, q: 2 }); tone(S, t + d, 170, .1, .45, { to: [[.06, 90]], wetv: .2 }); } },
+    second: t => { tick(S, t, 1, 2600); tone(S, t, 1250, .06, .25); },
+    // 遠吠え
+    howl: t => { for (const [d, v, k] of [[0, .3, 1], [1.5, .15, 1.19]]) for (const [type, m, g] of [['sawtooth', 1, .4], ['sine', 1, 1], ['sine', 2, .25]]) tone(S, t + d, 250 * k * m, 2.9, v * g, { type, a: .35, to: [[.7, 520 * k * m], [1.7, 490 * k * m], [2.9, 270 * k * m]], lp: 1500, vib: [5.2, 7], wetv: .8 }); },
+    // 朝の鐘
+    morning: t => { for (const d of [0, 1.1]) { bell(S, t + d, 0, .3); bell(S, t + d, 7, .1); } },
+    dead: t => { tone(S, t, 110, 1.6, .7, { to: [[.5, 38]], wetv: .4 }); chordHit(t, [0, 1, 6], .13, 2.2, 'sawtooth'); hiss(S, t, .9, .25, { type: 'lowpass', f: 900, to: 90 }); },
+    safe: t => [12, 15, 19, 24].forEach((n, k) => box(S, t + k * .13, n, .2)),
+    vote: t => { for (const d of [0, .32]) { hiss(S, t + d, .12, .6, { f: 700, q: 1.2 }); tone(S, t + d, 210, .22, .6, { to: [[.1, 95]], wetv: .4 }); } },
+    // 太鼓の連打から一撃
+    exec: t => { for (let k = 0; k < 16; k++) { const x = t + k * .075; hiss(S, x, .07, .08 + k * .014, { f: 520, q: .8 }); tone(S, x, 120, .08, .08 + k * .016, { wetv: .1 }); } const h = t + 1.35; tone(S, h, 140, 1.3, .6, { to: [[.35, 40]], wetv: .5 }); hiss(S, h, .5, .4, { type: 'lowpass', f: 3500, to: 140 }); chordHit(h, [-12, -6, 1], .12, 1.9, 'sawtooth'); },
+    spare: t => { chordHit(t, [0, 7, 12, 16], .16, 1.6); bell(S, t + .15, 24, .12); },
+    aim: t => { tone(S, t, 70, 1.6, .4, { a: 1.2, to: [[1.5, 140]], type: 'sawtooth', lp: 400 }); hiss(S, t + .1, .05, .5, { f: 2200, q: 4 }); hiss(S, t + .24, .06, .6, { f: 1400, q: 4 }); },
+    shot: t => { hiss(S, t, .6, 1, { type: 'lowpass', f: 6000, to: 120, wetv: .7 }); tone(S, t, 160, .4, .8, { to: [[.2, 36]], wetv: .4 }); },
+    reveal: t => [0, 6, 13, 18, 25].forEach((n, k) => bell(S, t + k * .09, n + 5, .1)),
+    win: t => { [[0, 0], [.16, 4], [.32, 7], [.48, 12]].forEach(([d, n]) => box(S, t + d, n + 12, .3)); chordHit(t + .72, [0, 7, 12, 16, 19], .17, 2.4); bell(S, t + .72, 24, .14); },
+    lose: t => { [[0, 7], [.28, 6], [.56, 3], [.84, 1]].forEach(([d, n]) => box(S, t + d, n + 12, .26)); chordHit(t + 1.2, [-12, 0, 1, 6], .13, 2.6, 'sawtooth'); },
+  };
+  return { TRACKS, SE, master, rev };
+}
+
+const Sound = (() => {
+  let ctx, syn, cur = null, want = null, timer = 0, mode = 2; // 2=全部 1=効果音だけ 0=消音
+  try { mode = +(localStorage.getItem('jinro:sound') ?? 2); } catch {}
+  function boot() {
+    if (ctx || !mode) return ctx?.state !== 'running' && ctx?.resume().catch(() => {});
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { ctx = new AC(); syn = makeSynth(ctx, ctx.destination); ctx.resume(); if (want) bgm(want); } catch { ctx = null; }
+  }
+  function stop() {
+    if (!cur) return; const c = cur; cur = null; clearInterval(timer);
+    const g = c.out.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 1.4);
+    setTimeout(() => { c.out.disconnect(); c.out.wet.disconnect(); }, 6000);
+  }
+  function bgm(name) {
+    want = name; if (!ctx) return;
+    if (mode < 2 || !name) return stop();
+    const tr = syn.TRACKS[name]; if (cur?.tr === tr) return;
+    stop();
+    const out = ctx.createGain(), wet = ctx.createGain(); out.wet = wet; out.connect(syn.master); wet.connect(syn.rev);
+    for (const g of [out.gain, wet.gain]) { g.setValueAtTime(0, ctx.currentTime); g.linearRampToValueAtTime(tr.vol, ctx.currentTime + 2); }
+    const c = cur = { tr, out, i: 0, t: ctx.currentTime + .3 }, d = 15 / tr.bpm;
+    timer = setInterval(() => {
+      if (ctx.state !== 'running') return;
+      if (c.t < ctx.currentTime) c.t = ctx.currentTime + .05; // 画面を離れて遅れた分は飛ばす
+      while (c.t < ctx.currentTime + .4) { tr.step(c.out, c.i++, c.t, d); c.t += d; }
+    }, 120);
+  }
+  const play = (n, delay = 0) => { if (ctx?.state === 'running' && mode) syn.SE[n](ctx.currentTime + .01 + delay); };
+  for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, boot, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume().catch(() => {}); });
+  return {
+    bgm, play, get mode() { return mode; },
+    next() { mode = (mode + 2) % 3; try { localStorage.setItem('jinro:sound', mode); } catch {} if (!mode) stop(); boot(); bgm(want); return mode; },
+  };
+})();
 </script>
 <script>
 {
@@ -956,7 +1092,7 @@ async function enterRoom(code, name, create) {
     action({ type: 'join', name });
   }
   hello();
-  store.set('name', name); if (own) store.set('last', code);
+  if (own) { store.set('name', name); store.set('last', code); }
   history.replaceState(null, '', '#' + code);
   $('home').hidden = true; $('room').hidden = false; scrollTo(0, 0);
   render(); wake();
@@ -1040,7 +1176,7 @@ async function flush(all) {
   } finally { r.busy = false; if (r.again) { r.again = false; flush(); } }
 }
 function quit(msg) {
-  const r = R; R = null; pub = priv = null; sel = [];
+  const r = R; R = null; pub = priv = null; sel = []; heard = null; if ($('result').open) $('result').close(); Sound.bgm('lobby');
   clearInterval(r?.timer); if (r) { r.c.publish('w/' + r.me.id, '0', true); r.c.end(false); } unclaim();
   if (r?.own) store.del('last'); history.replaceState(null, '', location.pathname + location.search);
   $('home').hidden = false; $('room').hidden = true; $('net').hidden = true; delete document.body.dataset.ph; $('msg').textContent = msg || ''; home();
@@ -1134,7 +1270,25 @@ function render() {
   put('hostbar', lobby ? '' : host && g.phase !== 'over' ? `<div class="bar">${g.deadline ? '<button data-a="add">1分延ばす</button>' : ''}<button data-a="force">次へ進める</button><button data-a="abort">${R.abort ? '本当に終える' : 'ゲームを終える'}</button></div>` : '');
   if (lobby) invite();
   net();
+  sounds(g);
+  result(g, me, host);
 }
+
+// 勝敗のポップアップ(1試合に1回)
+function result(g, me, host) {
+  const d = $('result');
+  if (g.phase !== 'over') { if (d.open) d.close(); return; }
+  if (R.popped === g.round) return;
+  R.popped = g.round;
+  const plays = me && !me.spec, won = plays && g.winners.includes(me.id), lose = plays && !won && g.win !== 'd';
+  const head = g.win === 'd' && !won ? '引き分け' : !plays ? '決着' : won ? '勝ち' : '負け';
+  const ground = lose ? '#1d0608' : '#c96f42', sky = lose ? '#5e1417' : '#f0a868', disc = lose ? '#d5402b' : '#fff1cf';
+  d.className = lose ? 'lose' : '';
+  d.innerHTML = `<svg class="art" viewBox="0 0 360 130" aria-hidden="true"><path d="M0 0h360v130H0z" fill="${sky}"/><circle cx="180" cy="${lose ? 58 : 74}" r="46" fill="${disc}"/><path d="M0 104Q90 76 180 96T360 88V130H0Z" fill="${ground}"/>${[40, 104, 200, 268].map((x, i) => `<svg x="${x}" y="${66 + (i % 2) * 8}" width="56" height="48">${house(i, !lose || i === 2, true).replace('<svg ', '<svg width="56" height="48" ')}</svg>`).join('')}</svg>`
+    + `<div class="in2"><h2 id="rt">${head}</h2><div class="sum">${WIN[g.win]}</div>${g.winners.length ? `<div class="who">${g.winners.map(i => { const p = g.players.find(p => p.id === i); return p ? `<div>${house(p.color, true, false, p.id === R.me.id)}<b>${esc(p.name)}</b><small>${ROLES[p.role]?.n ?? ''}</small></div>` : ''; }).join('')}</div>` : '<div style="height:16px"></div>'}${host ? '<button class="go" data-a="again">もう一度</button>' : ''}<button data-a="close">閉じる</button></div>`;
+  if (d.showModal) { if (!d.open) d.showModal(); d.scrollTop = 0; }
+}
+
 
 function panel(g, q, me, host) {
   const big = t => `<div class="big">${t}</div>`, go = (t, a, off) => `<button class="go" data-a="${a}" ${off ? 'disabled' : ''}>${t}</button>`;
@@ -1165,11 +1319,7 @@ function panel(g, q, me, host) {
     case 'vote': return big(q.vote ? `${nameOf(q.vote)} に投票済み` : '誰を処刑する？') + go(s[0] ? `${s[0]} に投票` : '家を選ぶ', 'do', !s[0] || sel[0] === q.vote) + wait;
     case 'pair': case 'cupid': return q.done ? big(q.need === 'pair' ? esc(q.notes.at(-1)?.t || '') : '恋人を結んだ') + wait : big(q.need === 'pair' ? '調べる2人を選ぶ' : '恋人を2人選ぶ') + go(s.length === 2 ? `${s.join(' と ')}` : `あと${2 - s.length}人`, 'do', s.length < 2 || (q.need === 'cupid' && !flipped)) + wait;
     case 'attack': return big(q.act ? `${nameOf(q.act)} を狙う` : '誰を襲う？') + go(s[0] ? `${s[0]} を襲う` : '家を選ぶ', 'do', !s[0] || sel[0] === q.act) + wait;
-    case 'suit': case 'kill': {
-      const [ask, verb] = { suit: ['誰に告白する？', 'に告白する'], kill: ['誰を消す？', 'を消す'] }[q.need];
-      if (q.done) return big(q.act ? `${nameOf(q.act)} ${{ suit: 'と恋人になった', kill: 'を消す' }[q.need]}` : '見送った') + wait;
-      return big(ask) + go(s[0] ? `${s[0]} ${verb}` : '家を選ぶ', 'do', !s[0] || (g.phase === 'role' && !flipped)) + (q.need === 'kill' ? '<button class="ghost" style="width:100%" data-a="skip">見送る</button>' : '') + wait;
-    }
+    case 'kill': return q.done ? big(q.act ? `${nameOf(q.act)} を消す` : '見送った') + wait : big('誰を消す？') + go(s[0] ? `${s[0]} を消す` : '家を選ぶ', 'do', !s[0]) + '<button class="ghost" style="width:100%" data-a="skip">見送る</button>' + wait;
     case 'seer': return q.done ? big(esc(q.notes.at(-1)?.t || '')) + wait : big('誰を占う？') + go(s[0] ? `${s[0]} を占う` : '家を選ぶ', 'do', !s[0]) + wait;
     case 'guard': return q.done ? big(`${nameOf(q.act)} を守っている`) + wait : big('誰を守る？') + go(s[0] ? `${s[0]} を守る` : '家を選ぶ', 'do', !s[0]) + wait;
     case 'shoot': return big('誰を撃つ？') + go(s[0] ? `${s[0]} を撃つ` : '家を選ぶ', 'do', !s[0]) + '<button class="ghost" style="width:100%" data-a="skip">撃たない</button>';
@@ -1191,16 +1341,56 @@ function settings(g, host) {
   return `<div class="box"><h2>役職</h2><div class="seg">${seg}</div>${teams}</div><div class="box"><h2>ルール</h2>${pickr('talk', '議論', sec([60, 120, 180, 300, 420, 600]))}${pickr('vote', '投票', sec([30, 60, 90, 120]))}${pickr('night', '夜', sec([30, 60, 90, 120]))}${pickr('tie', '同票', [['run', '決選投票'], ['random', 'ランダム'], ['none', '処刑なし']])}${pickr('first', '初日の占い', [['white', 'おまかせ1人'], ['none', 'なし']])}${sw('noFirst', '初日の処刑なし')}${sw('reguard', '騎士の連続護衛')}${sw('reveal', '死亡時に役職を公開')}${sw('grave', '墓場で全役職を公開')}${sw('cpuTalk', 'CPUの会話')}</div>`;
 }
 
-const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${dev ? location.search : '?v=7'}#${R.code}`;
+const roomUrl = () => `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}${dev ? location.search : '?v=10'}#${R.code}`;
 function invite() {
   const el = $('qr'); if (!el || el.firstChild) return;
   try { const q = qrcode(0, 'M'); q.addData(roomUrl()); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }); } catch {}
 }
 function clock() {
   const d = pub?.deadline, s = d ? Math.max(0, Math.ceil((d - Date.now()) / 1000)) : null;
+  if (s !== null && s > 0 && s <= 10 && s !== clock.s) Sound.play('second');
+  clock.s = s;
   $('timer').textContent = s === null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 setInterval(() => { if (R && pub) clock(); }, 250);
+
+/* ---------- 音 ---------- */
+// 全員に見えている出来事だけを鳴らす。夜や役職確認中の操作音は、近くの人に役職がばれるので鳴らさない
+let heard = null;
+function sounds(g) {
+  const was = heard, now = heard = { st: `${g.round}/${g.phase}/${g.day}/${g.run || ''}`, ph: g.phase, n: g.players.length, chat: g.chat.length ? g.chat.at(-1).n + g.chat.at(-1).t + g.chat.length : '', by: g.chat.at(-1)?.n, dead: g.players.filter(p => !p.alive).length };
+  Sound.bgm({ lobby: 'lobby', role: 'night', night: 'night', day: 'day', over: 'over' }[g.phase] || 'vote');
+  if (!was) return;
+  if (was.st !== now.st) {
+    const shot = was.ph === 'hunter' && now.dead > was.dead;
+    if (shot) Sound.play('shot');
+    const d = shot ? .9 : 0;
+    if (g.phase === 'role') Sound.play('reveal');
+    if (g.phase === 'night') Sound.play('howl', d);
+    if (g.phase === 'day') { Sound.play('morning', d); if (g.morning?.dead.length) Sound.play('dead', d + 1.6); else if (g.day > 1) Sound.play('safe', d + 1.6); }
+    if (g.phase === 'vote') Sound.play('vote');
+    if (g.phase === 'exec') Sound.play(g.exec ? 'exec' : 'spare');
+    if (g.phase === 'hunter') Sound.play('aim');
+    if (g.phase === 'over') Sound.play(!mine() || mine().spec || g.winners.includes(R.me.id) ? 'win' : 'lose', d);
+    return;
+  }
+  if (g.phase === 'lobby' && now.n > was.n) Sound.play('knock');
+  if (['lobby', 'day', 'over'].includes(g.phase) && now.chat !== was.chat && now.by !== mine()?.name) Sound.play('chat');
+}
+const SPK = '<path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>', WAVE = '<path d="M16 9q2 3 0 6M18.5 6.5q4 5.5 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>';
+const NOTE = '<path d="M9 18V5l10-2v13" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="6.5" cy="18" rx="3" ry="2.4" fill="currentColor"/><ellipse cx="16.5" cy="16" rx="3" ry="2.4" fill="currentColor"/>';
+function sndIcon() {
+  const m = Sound.mode, l = ['消音', '効果音だけ', '音楽と効果音'][m];
+  document.querySelectorAll('[data-snd]').forEach(b => { b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${m === 2 ? NOTE : SPK + (m ? WAVE : '<path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2"/>')}</svg>`; b.ariaLabel = b.title = l; });
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-snd]')) { Sound.next(); sndIcon(); if (Sound.mode) Sound.play('select'); return; }
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (R && pub && !['lobby', 'day', 'vote', 'exec', 'over'].includes(pub.phase)) return;
+  if (b.dataset.a === 'flip') return;
+  Sound.play(b.dataset.a === 'sel' ? 'select' : b.dataset.a === 'do' ? 'confirm' : 'tap');
+}, true);
+sndIcon(); Sound.bgm('lobby');
 
 /* ---------- 操作 ---------- */
 $('room').addEventListener('click', async e => {
@@ -1208,6 +1398,7 @@ $('room').addEventListener('click', async e => {
   const a = b.dataset.a, v = b.dataset.v;
   if (a !== 'abort') R.abort = false;
   switch (a) {
+    case 'close': return $('result').close();
     case 'flip': flipped = !flipped; return render();
     case 'sel': if (priv.need === 'cupid' || priv.need === 'pair') sel = sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v].slice(-2); else sel = sel[0] === v ? [] : [v]; return render();
     case 'do': {
